@@ -419,6 +419,37 @@ late drift and unknown mutation results. They do not qualify live provider
 mutation, draft creation, signing, native dispatch or publication. No workflow
 invokes these commands until the complete protected path is qualified.
 
+The separate claimed-candidate observer requires the exact private draft to
+contain only the fixed-name dispatcher claim. It joins independent start and
+dispatcher selectors to canonical claim bytes, checks the annotated tag and
+numeric asset identity, downloads that asset by numeric ID, and repeats the
+repository/tag/draft closure checks. Its result is explicitly metadata-only:
+neither a structurally valid claim nor its hash authenticates a signature or
+consumes a native run. The existing pre-upload reader still requires an empty
+draft. This separation does not waive signed-start authentication, dispatcher
+signature verification, actual native event identity or durable consumption.
+
+The read-only native-candidate composition separately authenticates the
+original start and dispatcher signatures, frozen inputs and retained runtime,
+then observes the sole claim at both start recheck boundaries. It requires
+independently selected contexts, job and asset IDs, four exact byte pins, and
+unchanged final input readbacks. Only a private common authentication helper
+accepts its bound claimed-draft observer; the public start verifier and CLI
+still require the empty draft. This candidate-only result does not authenticate
+the executing native event or consume its claim. Fixtures exercise the real
+composition but substitute provider, Git and external signature transports;
+live start/dispatch qualification remains required.
+
+The native identity component joins the exact canonical authenticated claim
+bytes to the prior candidate result before using the runner environment. Its
+OIDC check ID must select the exact in-progress hosted native admission job
+on the immutable tag, original attempt and actual `workflow_dispatch` event.
+It rechecks attempt/current-run/job metadata and event bytes. This establishes
+native execution identity only. The caller must still authenticate the claim
+and candidate first and durably consume that candidate before fan-out; no
+workflow invokes these components yet, and synthetic OIDC/provider fixtures
+do not qualify the live event path.
+
 The released V2 runtime, source qualification and complete compiler/SDK matrix
 remain prerequisites. This design neither changes source pins nor waives
 missing source authorization. It creates no environments, grants, tags,

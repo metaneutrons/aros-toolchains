@@ -10,6 +10,7 @@ and durable exclusive consumption remain separate requirements.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from datetime import datetime, timezone
 import hashlib
 import importlib.util
@@ -256,10 +257,19 @@ def verify_runtime_evidence(record: dict, *, lock_path: Path, directory: Path,
         held.close()
 
 
-def verify_start(record_path: Path, bundle_path: Path, source_context: dict, *,
-                 runtime_lock: Path, runtime_directory: Path, runtime_interface: Path,
-                 runtime_host: str, expected_record_sha256: str | None = None,
-                 expected_bundle_sha256: str | None = None) -> dict:
+def _verify_start_with_candidate_observer(
+    record_path: Path, bundle_path: Path, source_context: dict, *,
+    runtime_lock: Path, runtime_directory: Path, runtime_interface: Path,
+    runtime_host: str, candidate_observer: Callable[[dict], object],
+    expected_record_sha256: str | None = None,
+    expected_bundle_sha256: str | None = None,
+) -> dict:
+    """Authenticate a start while using a module-internal candidate observer.
+
+    The public ``verify_start`` below always supplies the strict empty-draft
+    observer. A separately scoped native composition may supply its bound
+    sole-claim observer; this private seam is not exposed through the CLI.
+    """
     require((expected_record_sha256 is None) == (expected_bundle_sha256 is None),
             "start byte selection requires both record and bundle digests")
     require(record_path.absolute() != bundle_path.absolute(),
@@ -318,16 +328,36 @@ def verify_start(record_path: Path, bundle_path: Path, source_context: dict, *,
     runtime_selection = {"lock_path": runtime_lock, "directory": runtime_directory,
                          "interface_path": runtime_interface, "host": runtime_host}
     verify_runtime_evidence(record, **runtime_selection)
-    observe_candidate(record)
+    candidate_observer(record)
     observe_start_run(context)
     require(source_job() == expected,
             "provider start job changed during authentication")
-    observe_candidate(record)
+    candidate_observer(record)
     verify_runtime_evidence(record, **runtime_selection)
     require(ADMISSION.read_regular_file(record_path, "signed start record", MAX_RECORD) == raw
             and ADMISSION.read_regular_file(bundle_path, "start signature bundle", MAX_BUNDLE) == bundle,
             "start record or signature changed during authentication")
     return record
+
+
+def verify_start(record_path: Path, bundle_path: Path, source_context: dict, *,
+                 runtime_lock: Path, runtime_directory: Path, runtime_interface: Path,
+                 runtime_host: str, expected_record_sha256: str | None = None,
+                 expected_bundle_sha256: str | None = None) -> dict:
+    """Authenticate a protected start against an exact, still-empty draft.
+
+    The public entry point deliberately has no observer-selection or bypass
+    switch. Native composition is available only to its private in-repository
+    caller and does not change this strict empty-draft contract.
+    """
+    return _verify_start_with_candidate_observer(
+        record_path, bundle_path, source_context,
+        runtime_lock=runtime_lock, runtime_directory=runtime_directory,
+        runtime_interface=runtime_interface, runtime_host=runtime_host,
+        candidate_observer=observe_candidate,
+        expected_record_sha256=expected_record_sha256,
+        expected_bundle_sha256=expected_bundle_sha256,
+    )
 
 
 def main() -> int:
