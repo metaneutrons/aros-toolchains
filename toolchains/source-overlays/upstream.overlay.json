@@ -30,29 +30,6 @@
           "after_sha256": "3bb8c4f925cca22ae4cde6eee3910ecb6bc84daa60da00931d01605406bd9724"
         }
       ]
-    },
-    {
-      "id": "zlib-pin-commit",
-      "origin": {
-        "repository": "https://github.com/metaneutrons/AROS-NX",
-        "branch": "upstream/zlib-pin-commit",
-        "base": "568131d86cefd47960b0ae1f2f6dec46b690e62c",
-        "commit": "7c2c4d68b42dd81bce5607528d4f9457cd0ddef1"
-      },
-      "patch": "toolchains/source-overlays/zlib-pin-commit.patch",
-      "patch_sha256": "b327854f2d4b56f77ca84d94840f5108c2e2d8ee97d936ba8b071d321faa8849",
-      "files": [
-        {
-          "path": "workbench/libs/z/make.opt",
-          "before_sha256": "0abc0b19b86a0ad9056d71978b375cb644f89ce48870bfa969486a20f17bf8ad",
-          "after_sha256": "d5661096f3fd476865060372f846f632fffb59301a9c41ce3e2a28e3a2d683b2"
-        },
-        {
-          "path": "workbench/libs/z/mmakefile.src",
-          "before_sha256": "eeb4de046fb72c77dfadb2f39045bafc5920f17c42913f2f55a51664ca9dd9fe",
-          "after_sha256": "7302ca46dcdca8c2632319f21b8de7397e0eca715303bc36d00ed3597f3968cf"
-        }
-      ]
     }
   ]
 }

@@ -7,11 +7,11 @@ tools_commit = "17d9876b31223862cad29c2f9508cd0e658f17e0"
 [[groups]]
 id = "gnu-rv32"
 source_lock = "toolchains/gnu-16.2.0.sources.json"
-source_lock_sha256 = "8abd59954710c4e0d32aec25ba0c83fc3ec49ca2c791f81c69e33f0de8624902"
+source_lock_sha256 = "15c92f3d8a92e28c6b435eb1ec076060a873d6b01680a0e818fdc3eb3ba8bdc3"
 profiles = "toolchains/profiles-sdk-gnu-v2.json"
 profiles_sha256 = "be0cbb1c0446068332185bc1787b33cbeae402b1ec0e83df1beb30ff7bec485b"
 source_overlay = "toolchains/source-overlays/upstream.overlay.json"
-source_overlay_sha256 = "d6a4e893bf975b8ba173c412f5dbd986d0511cac3a6a1b7f851fe59b681b5e07"
+source_overlay_sha256 = "aa19b9f5d2490898b6c849d9b73c5d71908e4f3dc53aad1b02a89e3a2399aa50"
 
 [[groups]]
 id = "llvm"

@@ -233,13 +233,13 @@
     },
     {
       "component": "zlib",
-      "version": "1.3.1-chromium-3008c4b3a0",
+      "version": "1.3.1-chromium-63d7e16",
       "purpose": "target-build-dependency",
       "patch": "workbench/libs/z/zlib-aros.diff",
-      "filename": "3008c4b3a06bd65392c31db8846000a21e3d03c5.tar.gz",
-      "url": "https://github.com/metaneutrons/aros-toolchains/releases/download/source-mirror-zlib-3008c4b3a0/3008c4b3a06bd65392c31db8846000a21e3d03c5.tar.gz",
-      "sha256": "c61da983c2e7a3bbff13c7ade1626cdd5151b59601b3fb87ed1bbd914e770494",
-      "size": 610915
+      "filename": "zlib.tar.gz",
+      "url": "https://github.com/aros-development-team/external-sources/raw/d4b2569b8374ce07aec4498dcf279b79e395225c/zlib.tar.gz",
+      "sha256": "9298ad1c8498a60cd10f97b5724955fcac4f0343ecdc1ec80ceecfe43cd92cc5",
+      "size": 623873
     }
   ],
   "host_python_packages": [
