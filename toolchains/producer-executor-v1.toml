@@ -2,7 +2,7 @@ schema_version = 2
 contract_id = "aros-toolchain-producer-v1"
 contract_path = "contracts/toolchain-producer-v1.toml"
 contract_sha256 = "e02c04385e1f181f68dd8a20639834dcb56e7757e5f71846da89dac5165f5660"
-tools_commit = "618a460ee4e4bf495f50767bd1dfe73cfc73866c"
+tools_commit = "17d9876b31223862cad29c2f9508cd0e658f17e0"
 
 [[groups]]
 id = "gnu-rv32"
@@ -10,8 +10,8 @@ source_lock = "toolchains/gnu-16.2.0.sources.json"
 source_lock_sha256 = "ced11b5c510c89a05fe3863be812f211362c08d550a8acdd46b6942b92c38c0b"
 profiles = "toolchains/profiles-sdk-gnu-v2.json"
 profiles_sha256 = "be0cbb1c0446068332185bc1787b33cbeae402b1ec0e83df1beb30ff7bec485b"
-source_overlay = "toolchains/upstream-f3d8ad15e5.overlay.json"
-source_overlay_sha256 = "483896a39d6b94104e747a172612351e558448b52e6df147f07f5249ad1c2937"
+source_overlay = "toolchains/source-overlays/upstream.overlay.json"
+source_overlay_sha256 = "aa19b9f5d2490898b6c849d9b73c5d71908e4f3dc53aad1b02a89e3a2399aa50"
 
 [[groups]]
 id = "llvm"

@@ -5,8 +5,14 @@
     {
       "id": "host-cc-name",
       "upstream": "https://github.com/aros-development-team/AROS/pull/2586",
+      "origin": {
+        "repository": "https://github.com/metaneutrons/AROS-NX",
+        "branch": "upstream/configure-host-cc-name-v2",
+        "base": "568131d86cefd47960b0ae1f2f6dec46b690e62c",
+        "commit": "6c06234f9fc0848a6a7c6254d41d29b1c9daaa1e"
+      },
       "patch": "toolchains/source-overlays/host-cc-name.patch",
-      "patch_sha256": "7f851de8b6fdaab70570109220bf34207e18522a558725e092dd63b626d173ef",
+      "patch_sha256": "a8d0f3636f0fc9aec383d991bc74f04058f823e96f8fd05ebdd41dbf9ff24b1a",
       "files": [
         {
           "path": "acinclude.m4",

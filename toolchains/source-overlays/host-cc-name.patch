@@ -1,5 +1,5 @@
 diff --git a/acinclude.m4 b/acinclude.m4
-index 66886be66f..03887504f4 100644
+index 66886be66f3fa54c70e949900ce5406d8dfb429a..03887504f4589659f8d0d94b137638854aed76fa 100644
 --- a/acinclude.m4
 +++ b/acinclude.m4
 @@ -42,6 +42,24 @@ dnl
@@ -28,7 +28,7 @@ index 66886be66f..03887504f4 100644
  dnl appends the cmd part of prog with ext
  dnl
 diff --git a/configure b/configure
-index 97834c7852..fe0e9ebf47 100755
+index 97834c78520abe595fa16ec34da20842aa7abecc..fe0e9ebf47bae04b2b79b75572f0f410f7e992f7 100755
 --- a/configure
 +++ b/configure
 @@ -5355,15 +5355,24 @@ if test "$IS_SUN_COMPILER" -ne "0"; then
@@ -62,7 +62,7 @@ index 97834c7852..fe0e9ebf47 100755
      else
          IS_GNU_COMPILER=1
 diff --git a/configure.in b/configure.in
-index d33745511b..55cb9fde3f 100644
+index d33745511bbf84a7cfe465b176169a5d1f4fe64b..55cb9fde3fd9a58a5fe5a8d2641398e8d74a21a7 100644
 --- a/configure.in
 +++ b/configure.in
 @@ -180,15 +180,18 @@ if test "$IS_SUN_COMPILER" -ne "0"; then
