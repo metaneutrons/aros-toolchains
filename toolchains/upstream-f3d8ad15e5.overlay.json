@@ -1,0 +1,29 @@
+{
+  "schema": "aros-source-overlay-v1",
+  "source_commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
+  "entries": [
+    {
+      "id": "host-cc-name",
+      "upstream": "https://github.com/aros-development-team/AROS/pull/2586",
+      "patch": "toolchains/source-overlays/host-cc-name.patch",
+      "patch_sha256": "7f851de8b6fdaab70570109220bf34207e18522a558725e092dd63b626d173ef",
+      "files": [
+        {
+          "path": "acinclude.m4",
+          "before_sha256": "1a76651f0c42ad1c896a55207398ec5c97ae07915f5189e0f1bb4ac6372aebe8",
+          "after_sha256": "b1a712644de0c8d1583da3e10b4a3e1616886dadb36462d9e3b16aea9bfdef5f"
+        },
+        {
+          "path": "configure",
+          "before_sha256": "57ec90d514743adad11e821460ecc434dc2d8b9eea3c884077e4ae51497c7505",
+          "after_sha256": "142450a1a25132b637f9bb4fb7d735ef173a4d38bb4ca5d8dd472226fab6d0ac"
+        },
+        {
+          "path": "configure.in",
+          "before_sha256": "aa032481d286f2143694e949009842a99403535b4d395d83e4cc253bbef07e62",
+          "after_sha256": "3bb8c4f925cca22ae4cde6eee3910ecb6bc84daa60da00931d01605406bd9724"
+        }
+      ]
+    }
+  ]
+}
