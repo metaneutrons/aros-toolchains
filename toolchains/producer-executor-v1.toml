@@ -7,7 +7,7 @@ tools_commit = "17d9876b31223862cad29c2f9508cd0e658f17e0"
 [[groups]]
 id = "gnu-rv32"
 source_lock = "toolchains/gnu-16.2.0.sources.json"
-source_lock_sha256 = "8efa69b97ffdb86c0f8a8aabe6de937ee49907cf1ba8bc294d194b659aefd2f3"
+source_lock_sha256 = "8abd59954710c4e0d32aec25ba0c83fc3ec49ca2c791f81c69e33f0de8624902"
 profiles = "toolchains/profiles-sdk-gnu-v2.json"
 profiles_sha256 = "be0cbb1c0446068332185bc1787b33cbeae402b1ec0e83df1beb30ff7bec485b"
 source_overlay = "toolchains/source-overlays/upstream.overlay.json"

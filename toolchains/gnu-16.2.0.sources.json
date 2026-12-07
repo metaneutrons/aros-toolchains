@@ -143,7 +143,7 @@
       "version": "1.6.59",
       "purpose": "target-build-dependency",
       "filename": "libpng-1.6.59.tar.gz",
-      "url": "https://download.sourceforge.net/libpng/libpng-1.6.59.tar.gz",
+      "url": "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.59/libpng-1.6.59.tar.gz",
       "sha256": "86a3e4b501f7f50e392c4e456ea158893e9a595b1c63eb88c7bb9f6cf8772dad",
       "size": 1589315
     },
