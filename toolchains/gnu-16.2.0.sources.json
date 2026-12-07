@@ -87,6 +87,16 @@
       "url": "https://github.com/jens-maus/libcodesets/archive/refs/tags/6.22.tar.gz",
       "sha256": "c4b11066b9c51c5670f69122efbdb1c58ddd69c4dbe1dcd480aac74577250cc1",
       "size": 206125
+    },
+    {
+      "component": "acpica",
+      "version": "20260930",
+      "purpose": "target-build-dependency",
+      "patch": "arch/all-native/acpica/acpica-unix-20260930-aros.diff",
+      "filename": "acpica-unix-20260930.tar.gz",
+      "url": "https://github.com/acpica/acpica/releases/download/20260930/acpica-unix-20260930.tar.gz",
+      "sha256": "aa18901b92e30749be0edc3081c8d550c61fce4fa37546fc6a65d367a4ae71a5",
+      "size": 1533616
     }
   ],
   "host_python_packages": [
