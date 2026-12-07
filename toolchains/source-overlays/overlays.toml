@@ -12,3 +12,10 @@ repository = "https://github.com/metaneutrons/AROS-NX"
 branch = "upstream/configure-host-cc-name-v2"
 base = "568131d86cefd47960b0ae1f2f6dec46b690e62c"
 commit = "6c06234f9fc0848a6a7c6254d41d29b1c9daaa1e"
+
+[[entries]]
+id = "zlib-pin-commit"
+repository = "https://github.com/metaneutrons/AROS-NX"
+branch = "upstream/zlib-pin-commit"
+base = "568131d86cefd47960b0ae1f2f6dec46b690e62c"
+commit = "7c2c4d68b42dd81bce5607528d4f9457cd0ddef1"
