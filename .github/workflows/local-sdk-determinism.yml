@@ -135,7 +135,7 @@ jobs:
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ github.token }}
       - name: Verify the host prerequisites (local runners never install packages)
-        run: bash scripts/toolchain/verify-local-host-prerequisites.sh dependencies/aros/scripts/ci/install-build-prerequisites.sh
+        run: bash scripts/toolchain/verify-local-host-prerequisites.sh scripts/ci/install-build-prerequisites.sh
       - name: Select installed macOS LLVM tools
         if: runner.os == 'macOS'
         env:
