@@ -20,7 +20,7 @@ source code.
 
 | Component | Responsibility |
 | --- | --- |
-| [Upstream AROS](https://github.com/aros-development-team/AROS) or [AROS-NX](https://github.com/metaneutrons/AROS-NX) | Supplies the operating-system source, build rules, and matching Developer sysroot. A checkout may pin a released compiler in `aros-toolchains.lock.toml`. |
+| [Upstream AROS](https://github.com/aros-development-team/AROS) | Supplies the operating-system source and build rules, used unmodified at an exact commit. Fixes that upstream has not merged yet are applied from a digest-bound source overlay to a private copy. |
 | [`aros-tools`](https://github.com/metaneutrons/aros-tools) | Supplies the `aros` command to build, install, and verify a toolchain. |
 | **This repository** | Pins the producer inputs, runs independent build and compatibility checks, and publishes measured archives. |
 
@@ -101,7 +101,7 @@ rules.
 
 ## Contributing
 
-Changes to AROS source semantics belong in AROS or AROS-NX; changes to the
+Changes to AROS source semantics belong in upstream AROS; changes to the
 `aros` CLI belong in `aros-tools`. Contribute here when the release recipe,
 locked inputs, compatibility evidence or publication policy needs to change.
 
@@ -109,7 +109,8 @@ Pull requests run the producer contract suite. To run it locally, supply a
 checkout matching the pinned AROS source contract:
 
 ```console
-AROS_TEST_SOURCE_ROOT=/absolute/path/to/AROS-NX \
+AROS_TEST_SOURCE_ROOT=/absolute/path/to/AROS \
+AROS_TEST_V2_SOURCE_ROOT=/absolute/path/to/AROS \
   scripts/toolchain/tests/test-producer.sh
 ```
 

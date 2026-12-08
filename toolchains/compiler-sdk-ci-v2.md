@@ -4,8 +4,9 @@ The `toolchain-release.yml` workflow has a narrowed `qualify-v2` mode, a
 `qualify-v2-split` mode and a complete `qualify-v2-full` mode; all are
 nonpublishing. The narrowed tier is Linux x86-64 only. Its compiler groups,
 SDK product versions and source selections are declared in
-`compiler-sdk-ci-selection-v2.json`; source profiles and sealed consumer
-contracts remain owned by AROS-NX.
+`compiler-sdk-ci-selection-v2.json`. The source is pristine
+[upstream AROS](https://github.com/aros-development-team/AROS) at an exact
+commit; the checkout is never modified.
 
 ## Execution
 
@@ -20,39 +21,21 @@ contracts remain owned by AROS-NX.
    The independently hash-bound [required payload policy](compiler-required-payload.md)
    must cover the complete native compiler plan before scheduling starts. Its
    retained selection is metadata only, not package or release qualification.
-   Before this preparation, run the selected source's CI contract, GNU recipe,
-   hygiene and SDK exporter checks. Locked product-source transport uses the
-   measured repository Zlib seed and a separately fetched, locked Mesa seed
-   offline. The verified selected CLI fetches the complete source-owned plan
-   into a fresh preparation cache before this offline admission; it does not
-   repeat the fragile upstream Zlib request. Mesa remains an exact-byte input,
-   not a vendored producer asset. The preflight admits every seed and exported
-   object against its selected source lock. Child configuration homes are private. Bounded step logs
-   and a source-only report survive failures. These checks do not replace
-   AROS-NX's required product CI or qualify SDK generation.
-   Diagnostic source `777552199e803c7c0c6ec34800af7506cd022229` contains the
-   SDK admission fixes found by the Linux qualification of
-   AROS-NX pull request 120 and, merged from AROS-NX main, the generic host
-   triple for GMP, ISL, MPFR and MPC in the release layout (AROS-NX pull
-   request 138), which removes the CPU dependent GMP build that made the two
-   native GNU RV32 compiler copies differ on runners with different CPU
-   families, and the RISC-V CFA advance patch for binutils 2.47 (AROS-NX pull
-   request 143), which keeps the `.eh_frame` of the GNU RV32 objects independent
-   of the build host, and explicit `CFLAGS_FOR_BUILD` for the release ISL
-   (AROS-NX pull request 144), which stops ISL's configure from selecting
-   `-march` from the build machine's cpuid so the GNU RV32 compiler copies
-   built on Intel and AMD runners no longer differ, and the refreshed native
-   SDK seal of the GNU crosstools recipe (AROS-NX pull request 145), which
-   selects LLVM 23.1.0 for the native SDKs,
-   seals the ESP32-P4 contracts for it and pins `aros-tools` 0.6.11. It is not a
-   claim that this head has passed protected-main product CI. The `llvm` group
-   now locks the LLVM 23.1.0 monorepo archive with its six AROS patches, so its
-   required compiler runtime paths use `lib/clang/23.1.0`. The tools commit is
-   the `aros-tools` 0.6.11 release commit; the producer contract digest is
-   unchanged from the earlier pin. The source selects Chromium Zlib `2b1b62fe`
-   (repository seed `chromium-zlib-2b1b62fe.tar.gz`), Mesa 26.2.5 and libpng
-   1.6.59; the SDK ports lock and the preflight roles follow. No new
-   diagnostic run is automatically authorized by updating this pin.
+   The selected source is upstream AROS
+   `f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea`. Upstream carries no
+   source-owned CI contracts, GNU recipe regression scripts or SDK exporters,
+   so preparation runs no source preflight; host prerequisites come from the
+   producer's `scripts/ci/install-build-prerequisites.sh`. The `gnu-rv32`
+   group applies the digest-bound source overlay in
+   `source-overlays/upstream.overlay.json` to a private copy of the
+   checkout. Each overlay entry points at the upstream pull request that
+   should make it unnecessary (`source-overlays/overlays.toml`). The selection
+   lists no SDK products yet, so the run qualifies compilers only; SDK
+   generation from upstream follows separately. The tools commit is the
+   `aros-tools` 0.6.18 release commit, whose producer contract builds
+   upstream's `crosstools` target. The LLVM group is not selected until the
+   LLVM family returns. No new diagnostic run is automatically authorized by
+   updating this pin.
 3. Fetch and verify compiler, compatibility and Python sources once. Prepare
    each selected host's Cargo generation with that host's exact native Cargo,
    repeat its fetch offline, and verify it before fan-out. Cargo executable
@@ -119,14 +102,13 @@ when present. Only those two explicit files are selected; each is bounded to
 SDK command remains failed. These logs explain subordinate compiler/linker
 errors; they are not execution receipts or release evidence.
 
-The current selection derives eight compiler builds, four comparisons and
-four SDK candidates on this host. The scheduler does not hardcode those counts.
-All four SDK products start at `0.1.0`; this does not select a future repository
-release version or rename public target profiles.
+The current selection derives one compiler lane (`gnu-rv32`,
+`rv32-esp32p4`) per host, built twice for A/B comparison, and no SDK
+candidates. The scheduler does not hardcode those counts. With no SDK lanes,
+the `v2-sdk` job is skipped instead of starting an empty matrix.
 
-Both compiler production and classic compatibility use the selected clean
-AROS-NX revision. This is not a claim of qualification against unmodified vanilla
-AROS. SDK identities separately bind the source commit/tree, engine-free content,
+Compiler production uses the selected clean upstream AROS revision plus the
+digest-bound source overlay. SDK identities separately bind the source commit/tree, engine-free content,
 sealed contract, ABI and explicitly selected reproducibility epoch.
 
 ## Safety and remaining release work
@@ -201,12 +183,8 @@ select distinct complete-matrix routes; unsupported pairs fail without JSON.
 These checks do not authorize publication or convert diagnostics into releases.
 
 Dispatch only after both exact tools and source commits are remotely available,
-the selected tools checks and producer contracts are green, and the source
-SDK exporters, source-contract/hygiene and locked-source checks have passed.
-The diagnostic deliberately qualifies a development CLI/source combination;
-the ordinary AROS-NX product matrix must also pass before that source PR can
-merge, but it may first need a newer published CLI. Do not remove source-owned
-ABI contracts or suppress a failed product check to make an older CLI pass.
+and the selected tools checks and producer contracts are green. Do not
+suppress a failed check to make an older CLI pass.
 
 ```sh
 gh workflow run toolchain-release.yml --repo metaneutrons/aros-toolchains \

@@ -491,7 +491,6 @@ python3 -B "$source_root/scripts/toolchain/tests/test-seal-compiler-sdk-start-v2
 python3 -B "$source_root/scripts/toolchain/tests/test-compiler-sdk-start-artifact-v2.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-select-compiler-sdk-start-v2.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-create-compiler-sdk-candidate-v2.py"
-python3 -B "$source_root/scripts/toolchain/tests/test-compiler-sdk-source-preflight-v2.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-release-draft-config-v2.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-protected-start-template-v2.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-protected-dispatch-template-v2.py"
@@ -1117,23 +1116,6 @@ source_commit = subprocess.check_output(
 if re.fullmatch(r"[0-9a-f]{40}", source_commit) is None:
     raise SystemExit("AROS source contract checkout must resolve to a full Git commit")
 
-freetype_recipe = aros_source / "workbench/libs/freetype2/mmakefile.src"
-if not freetype_recipe.is_file() or freetype_recipe.is_symlink():
-    raise SystemExit("AROS source contract must provide the regular Freetype recipe")
-expected_origin = "https://download-mirror.savannah.gnu.org/releases/freetype"
-recipe_origins = re.findall(
-    r"^\s*(https://[^\s]+)\s*$", freetype_recipe.read_text(encoding="utf-8"), re.MULTILINE
-)
-if recipe_origins != [expected_origin]:
-    raise SystemExit("AROS Freetype recipe must declare exactly the verified Savannah mirror")
-
-lock = json.loads(ports_lock.read_text(encoding="utf-8"))
-freetype = next((item for item in lock.get("inputs", []) if item.get("id") == "freetype-2-14-3"), None)
-if freetype is None:
-    raise SystemExit("compatibility source-input lock must retain the Freetype input")
-if freetype.get("url") != f"{expected_origin}/freetype-2.14.3.tar.xz":
-    raise SystemExit("Freetype lock URL must derive from the pinned AROS source recipe")
-
 for workflow_path in workflows:
     workflow = workflow_path.read_text(encoding="utf-8")
     match = re.search(r"^  AROS_SOURCE_COMMIT: ([0-9a-f]{40})$", workflow, re.MULTILINE)
@@ -1256,10 +1238,7 @@ PY
 python3 -B "$source_root/scripts/ci/tests/test-markdown-links.py"
 python3 -B "$source_root/scripts/ci/tests/test-plan-changes.py"
 python3 -B "$source_root/scripts/ci/tests/test-workflow-scope.py"
-python3 -B "$script_dir/test-llvm-patch.py"
-python3 -B "$script_dir/test-compiler-unicode-closure.py"
 python3 -B "$script_dir/test-compiler-python-closure.py"
-python3 -B "$script_dir/test-crosstools-release.py"
 python3 -B "$script_dir/test-gnu-rv32-inputs.py"
 python3 -B "$script_dir/test-aros-tools-runtime.py"
 temporary=$(mktemp -d "${TMPDIR:-/tmp}/aros-toolchain-producer-test.XXXXXX")

@@ -30,8 +30,8 @@ env:
   PROFILES: toolchains/profiles-v1.json
   SOURCE_LOCK: toolchains/llvm-11.0.0.sources.json
   COMPATIBILITY_PORTS_LOCK: toolchains/compatibility-ports-v3.json
-  AROS_SOURCE_REPOSITORY: metaneutrons/AROS-NX
-  AROS_SOURCE_COMMIT: 777552199e803c7c0c6ec34800af7506cd022229
+  AROS_SOURCE_REPOSITORY: aros-development-team/AROS
+  AROS_SOURCE_COMMIT: f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea
   TOOLS_RUNTIME_LOCK: toolchains/aros-tools-runtime-v1.json
 
 jobs:

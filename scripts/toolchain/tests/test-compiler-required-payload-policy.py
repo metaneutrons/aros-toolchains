@@ -55,6 +55,8 @@ def check_contract(policy):
         raise ValueError("GNU executable/header/runtime policy is incomplete")
     if any(path.endswith(("/specs", "/collect2", "/libgcc_eh.a")) for path in gnu):
         raise ValueError("GNU policy requires an unselected conditional install output")
+    if "llvm" not in groups:
+        return
     for name, paths in groups["llvm"]["profiles"].items():
         paths = set(paths)
         if not {"bin/clang", "bin/clang++", "bin/ld.lld", "bin/aros-collect",
@@ -110,8 +112,11 @@ class CommittedPolicyTests(unittest.TestCase):
             check_contract(altered)
 
     def test_missing_pc_multilib_collector_is_rejected(self):
+        llvm = [index for index, group in enumerate(self.policy["groups"]) if group["group_id"] == "llvm"]
+        if not llvm:
+            self.skipTest("no LLVM group is selected until the LLVM family returns")
         altered = copy.deepcopy(self.policy)
-        altered["groups"][1]["profiles"]["pc-x86_64"].remove("bin/collect-aros32")
+        altered["groups"][llvm[0]]["profiles"]["pc-x86_64"].remove("bin/collect-aros32")
         with self.assertRaisesRegex(ValueError, "multilib collector"):
             check_contract(altered)
 

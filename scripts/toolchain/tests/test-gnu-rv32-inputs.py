@@ -15,7 +15,7 @@ PROFILE_PATH = REPOSITORY_ROOT / "toolchains/profiles-gnu-rv32-v2.json"
 SOURCE_LOCK_PATH = REPOSITORY_ROOT / "toolchains/gnu-16.2.0.sources.json"
 COMPATIBILITY_PORTS_LOCK_PATH = REPOSITORY_ROOT / "toolchains/compatibility-ports-gnu-rv32-v3.json"
 EXPECTED_PROFILE_SHA256 = "9d6b7db6d1bdb16c9d37dfa5a7ddc94ec0ee594afc1bda53c2a466a5e6f6f416"
-EXPECTED_SOURCE_LOCK_SHA256 = "ced11b5c510c89a05fe3863be812f211362c08d550a8acdd46b6942b92c38c0b"
+EXPECTED_SOURCE_LOCK_SHA256 = "c1f20ec88fd706affade2b964459da329bc8380475d1a8420430bf8ffb158949"
 EXPECTED_COMPATIBILITY_PORTS_LOCK_SHA256 = "677374d2c5e85aee222c577d5e0feb988833bf9db4425ec69f2456f15dd240e4"
 
 MEASURED_UCD_INPUT = {
@@ -52,9 +52,23 @@ SOURCE_VERSIONS = {
     "isl": "0.27",
     "mpfr": "4.2.2",
     "mpc": "1.4.1",
-    "zstd": "1.5.7",
-    "unicode-ucd": "16.0.0",
     "codesets": "6.22",
+    "acpica": "20260930",
+    "boost": "1.92.0",
+    "bzip2": "1.0.8",
+    "freetype": "2.15.0",
+    "jpeg": "9f",
+    "libpng": "1.6.59",
+    "libssh": "0.12.2",
+    "libtiff": "4.7.2",
+    "mbedtls": "3.6.7",
+    "mesa": "26.3.0",
+    "expat": "2.10.0",
+    "glu": "9.0.3",
+    "utf8proc": "2.12.0",
+    "zstd-workbench": "1.6.0",
+    "xz": "5.8.4",
+    "zlib": "1.3.1-chromium-63d7e16",
 }
 SOURCE_PATCHES = {
     "gcc": "tools/crosstools/gnu/gcc-16.2.0-aros.diff",
@@ -63,9 +77,23 @@ SOURCE_PATCHES = {
     "isl": None,
     "mpfr": None,
     "mpc": None,
-    "zstd": None,
-    "unicode-ucd": None,
     "codesets": "workbench/libs/codesets/6.22-aros.diff",
+    "acpica": "arch/all-native/acpica/acpica-unix-20260930-aros.diff",
+    "boost": "compiler/boost/boost_1_92_0-aros.diff",
+    "bzip2": "external/bz2/bzip2-1.0.8-aros.diff",
+    "freetype": "workbench/libs/freetype2/freetype-2.15.0-aros.diff",
+    "jpeg": "workbench/libs/jpeg/jpegsrc.v9f-aros.diff",
+    "libpng": None,
+    "libssh": None,
+    "libtiff": None,
+    "mbedtls": None,
+    "mesa": "workbench/libs/mesa/mesa-26.3.0-aros.diff",
+    "expat": None,
+    "glu": "workbench/libs/glu/glu-9.0.3-aros.diff",
+    "utf8proc": None,
+    "zstd-workbench": None,
+    "xz": "workbench/libs/lzma/xz-5.8.4-aros.diff",
+    "zlib": "workbench/libs/z/zlib-aros.diff",
 }
 HOST_PYTHON_VERSIONS = {
     "mako": "1.3.10",
@@ -339,7 +367,7 @@ def main() -> None:
     ]
     expect_scope_failure(
         "omitted source entry",
-        "GNU 16.2.0 source lock must contain exactly the measured 9 entries",
+        "GNU 16.2.0 source lock must contain exactly the measured 23 entries",
         lambda: require_source_lock_scope(omitted_source_probe),
     )
 

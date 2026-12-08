@@ -16,13 +16,32 @@ spec.loader.exec_module(MODULE)
 
 
 class PreparationPolicyTests(unittest.TestCase):
-    def selection(self):
+    def committed(self):
         return json.loads((ROOT / "toolchains/compiler-sdk-ci-selection-v2.json").read_bytes())
 
+    def selection(self):
+        # The committed selection may be compiler-only; probes need one SDK.
+        selection = self.committed()
+        if not selection["sdks"]:
+            group = selection["groups"][0]
+            profile = json.loads((ROOT / group["profiles"]).read_bytes())["profiles"][0]["name"]
+            selection["sdks"] = [{
+                "id": profile,
+                "version": "0.1.0",
+                "source_date_epoch": 1794085910,
+                "source_preset": profile,
+                "compiler_profiles": [{"group_id": group["id"], "profile": profile}],
+            }]
+        return selection
+
     def test_committed_selection_is_structurally_valid(self):
+        selected = MODULE.validate_selection(self.committed())
+        self.assertEqual([group["id"] for group in selected["groups"]], ["gnu-rv32"])
+        self.assertEqual(selected["sdks"], [])
+
+    def test_fixture_selection_with_one_sdk_is_structurally_valid(self):
         selected = MODULE.validate_selection(self.selection())
-        self.assertEqual(len(selected["groups"]), 2)
-        self.assertEqual(len(selected["sdks"]), 4)
+        self.assertEqual(len(selected["sdks"]), 1)
 
     def test_duplicate_json_keys_and_nonfinite_numbers_are_rejected(self):
         for raw in (b'{"id":1,"id":2}', b'{"epoch":NaN}'):

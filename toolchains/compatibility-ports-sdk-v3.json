@@ -1,6 +1,6 @@
 {
   "schema": "aros-toolchain-compatibility-ports-v3",
-  "upstream_commit": "777552199e803c7c0c6ec34800af7506cd022229",
+  "upstream_commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
   "inputs": [
     {
       "id": "unicode-data-16-0-0",

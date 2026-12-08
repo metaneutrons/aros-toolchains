@@ -28,8 +28,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  AROS_SOURCE_REPOSITORY: metaneutrons/AROS-NX
-  AROS_SOURCE_COMMIT: 777552199e803c7c0c6ec34800af7506cd022229
+  AROS_SOURCE_REPOSITORY: aros-development-team/AROS
+  AROS_SOURCE_COMMIT: f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea
   PYTHONDONTWRITEBYTECODE: '1'
   PYTHONHASHSEED: '0'
 
@@ -181,7 +181,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: producer
-      - name: Checkout exact AROS-NX source contract
+      - name: Checkout exact AROS source contract
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ env.AROS_SOURCE_REPOSITORY }}
