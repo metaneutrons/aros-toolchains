@@ -268,7 +268,11 @@ jobs:
             done
             "$aros" cache sources fetch --compatibility-ports-lock "$producer/$lock" --dir "$cache" --offline
             "$aros" cache sources verify --compatibility-ports-lock "$producer/$lock" --dir "$cache"
-          done < <(jq -r '.groups[].ports_lock' "$producer/toolchains/compiler-sdk-ci-selection-v2.json" | sort -u)
+          # Compatibility ports serve SDK lanes only. A compiler-only selection
+          # must not load them: their archives can share cache filenames with
+          # the upstream source closure (both name a zlib.tar.gz).
+          done < <(jq -r 'if (.sdks | length) > 0 then .groups[].ports_lock else empty end' \
+            "$producer/toolchains/compiler-sdk-ci-selection-v2.json" | sort -u)
           # Sources are host-independent; Cargo generations are prepared separately
           # with each host's exact native Cargo binary, never normalized across hosts.
           tar -C "$cache" -czf "$RUNNER_TEMP/diagnostic-cache.tar.gz" .
