@@ -516,7 +516,7 @@ def validate_v2_policy(documents: Documents) -> dict[str, int]:
         "native host preflights must wait for the verified shared source cache",
     )
     native_probe = runtimes.find("python3 -B scripts/toolchain/check-native-host-preflights-v2.py")
-    prerequisite = runtimes.find("run: bash dependencies/native-prerequisites/scripts/ci/install-build-prerequisites.sh")
+    prerequisite = runtimes.find("run: bash scripts/ci/install-build-prerequisites.sh")
     llvm_selection = runtimes.find("run: bash scripts/toolchain/select-macos-native-llvm.sh")
     runtime_verification = runtimes.find("uses: ./.github/actions/verify-aros-tools-runtime-transport")
     source_restore = runtimes.find("python3 -B scripts/toolchain/cache-archive-transport.py")
@@ -524,8 +524,8 @@ def validate_v2_policy(documents: Documents) -> dict[str, int]:
     probe_step = runtimes.split("      - id: host_preflight\n", 1)[-1].split("      - ", 1)[0]
     require(
         0 < prerequisite < llvm_selection < runtime_verification < source_restore < native_probe < cargo_preparation
-        and "ref: ${{ needs.v2-prepare.outputs.source_commit }}" in runtimes
-        and "sparse-checkout: scripts/ci/install-build-prerequisites.sh" in runtimes
+        and "source_commit" not in runtimes
+        and "sparse-checkout" not in runtimes
         and 'CACHE_ARCHIVE_SHA256: ${{ needs.v2-sources.outputs.cache_archive_sha256 }}' in runtimes
         and '--archive-sha256 "$CACHE_ARCHIVE_SHA256"' in runtimes
         and '--host "$SELECTED_HOST"' in runtimes
@@ -1746,8 +1746,7 @@ class CompilerSdkWorkflowV2Tests(unittest.TestCase):
             ("      - id: host_preflight\n", "      - id: host_preflight\n        if: false\n"),
             ("needs: [v2-prepare, v2-sources]", "needs: v2-prepare"),
             ("scripts/toolchain/check-native-host-preflights-v2.py", "scripts/toolchain/not-a-preflight.py"),
-            ("sparse-checkout: scripts/ci/install-build-prerequisites.sh", "sparse-checkout: README.md"),
-            ("ref: ${{ needs.v2-prepare.outputs.source_commit }}", "ref: main"),
+            ("run: bash scripts/ci/install-build-prerequisites.sh", "run: bash dependencies/aros/scripts/ci/install-build-prerequisites.sh"),
             ('--host "$SELECTED_HOST"', '--host linux-x86_64'),
             ('--selected-matrix "$SELECTED_LANES"', '--selected-matrix unselected'),
             ("jq -er '.runtime.sha256'", "jq -er '.unverified.sha256'"),

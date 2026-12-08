@@ -1068,8 +1068,8 @@ if replay.index(apt_source_use) > replay.index("      - name: Install audited co
 consumer_start = workflow.index("      - name: Install audited consumer prerequisites")
 consumer_end = workflow.index("      - name: Execute two-root native compatibility qualification", consumer_start)
 consumer = workflow[consumer_start:consumer_end]
-if "bash dependencies/aros/scripts/ci/install-build-prerequisites.sh" not in consumer:
-    raise SystemExit("toolchain consumers must use the checked-out AROS prerequisite contract")
+if "bash scripts/ci/install-build-prerequisites.sh" not in consumer:
+    raise SystemExit("toolchain consumers must use the producer-owned prerequisite contract")
 if workflow.count('toolchain producer compatibility-host-tools') != 1:
     raise SystemExit("release compatibility must obtain its host-tool roles from the selected executor")
 if workflow.count('compatibility-host-tools --host "${{ matrix.host }}"') != 1:
@@ -1180,7 +1180,7 @@ if 'python3 scripts/toolchain/select-replay-matrix.py "$REPLAY_HOST" "$REPLAY_PR
     raise SystemExit("compatibility replay must derive its matrix from declared dispatch choices")
 if "- name: Preserve native replay evidence\n        if: always()" not in workflow:
     raise SystemExit("compatibility replay must retain failure logs")
-if workflow.count("bash dependencies/aros/scripts/ci/install-build-prerequisites.sh") != 1:
+if workflow.count("bash scripts/ci/install-build-prerequisites.sh") != 1:
     raise SystemExit("compatibility replay must use the shared host prerequisite contract")
 if workflow.count('toolchain producer compatibility-host-tools') != 1:
     raise SystemExit("compatibility replay must obtain its host-tool roles from the selected executor")

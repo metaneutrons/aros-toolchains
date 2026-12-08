@@ -27,3 +27,11 @@ python3 -B scripts/ci/tests/test-workflow-scope.py
 
 This development-CI optimization does not change compiler/SDK qualification,
 release admission, artifact transfers, native A/B independence or publication.
+
+## Native host prerequisites
+
+`install-build-prerequisites.sh` is the one host package contract for compiler
+builds, SDK generation and consumer qualification on GitHub-hosted runners.
+The producer owns it, so it no longer comes from the AROS source checkout.
+Local self-hosted runners do not install packages; they check the same lists
+with `scripts/toolchain/verify-local-host-prerequisites.sh`.

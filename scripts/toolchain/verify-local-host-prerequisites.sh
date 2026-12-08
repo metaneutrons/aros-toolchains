@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check, without installing anything, that a local self-hosted runner has the
-# host packages the source-owned install-build-prerequisites.sh would install.
+# host packages the producer-owned scripts/ci/install-build-prerequisites.sh would install.
 # The package lists are read from that script, so they cannot drift from it.
 # Local runners run as an unprivileged user that owns neither Homebrew nor apt.
 set -euo pipefail

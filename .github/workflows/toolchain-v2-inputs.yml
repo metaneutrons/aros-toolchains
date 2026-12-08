@@ -404,14 +404,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           path: dependencies/aros-tools
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: metaneutrons/AROS-NX
-          ref: ${{ needs.v2-prepare.outputs.source_commit }}
-          persist-credentials: false
-          path: dependencies/native-prerequisites
-          sparse-checkout: scripts/ci/install-build-prerequisites.sh
-          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: diagnostic-v2-inputs
@@ -422,8 +414,8 @@ jobs:
           path: ${{ runner.temp }}/diagnostic-cache-input
       - uses: ./.github/actions/disable-google-chrome-apt-source
         if: runner.os == 'Linux'
-      - name: Install source-owned native host prerequisites before fan-out
-        run: bash dependencies/native-prerequisites/scripts/ci/install-build-prerequisites.sh
+      - name: Install producer-owned native host prerequisites before fan-out
+        run: bash scripts/ci/install-build-prerequisites.sh
       - name: Select installed macOS LLVM tools before host preflight
         if: runner.os == 'macOS'
         run: bash scripts/toolchain/select-macos-native-llvm.sh
