@@ -50,7 +50,7 @@ commits, but each group's source/profile/recipe binding must agree.
 
 The manual [compiler/SDK diagnostic](compiler-sdk-ci-v2.md) now uses the
 schema-2 executor with exactly pinned development tools and source revisions.
-The published runtime lock is unchanged. Legacy tag publication fails closed
+The published runtime lock is unchanged. Tag publication is blocked
 during migration; diagnostic artifacts are not release evidence. Production
 activation still requires an independently verified V2-capable runtime, exact
 group recipes and the complete mixed three-host matrix. SDK headers, libraries

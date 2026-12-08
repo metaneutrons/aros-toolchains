@@ -186,7 +186,7 @@ class QualifyOwnedCompilerLaneTests(unittest.TestCase):
         self.profiles = self._file(self.inputs / "profiles.json", b'{"fixture":"profiles"}\n')
         self.selection = self._file(
             self.base / "selection.json",
-            b'{"groups":[{"id":"rv32","ports_lock":"toolchains/compatibility-ports-v3.json"}]}\n',
+            b'{"groups":[{"id":"rv32","ports_lock":"toolchains/compatibility-ports-sdk-v3.json"}]}\n',
         )
         self.owner_a = self._file(self.base / "owner-a-selection.json", b'{"owner":"a"}\n')
         self.owner_b = self._file(self.base / "owner-b-selection.json", b'{"owner":"b"}\n')
@@ -207,7 +207,7 @@ class QualifyOwnedCompilerLaneTests(unittest.TestCase):
             self.base / "release-plan.json",
             (json.dumps(plan, separators=(",", ":")) + "\n").encode(),
         )
-        ports = self.producer / "toolchains/compatibility-ports-v3.json"
+        ports = self.producer / "toolchains/compatibility-ports-sdk-v3.json"
         ports.parent.mkdir(parents=True)
         self._file(ports, b'{"fixture":"ports"}\n')
 

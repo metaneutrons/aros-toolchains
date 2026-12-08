@@ -62,7 +62,7 @@ assurance boundary.
 The offline producer contract suite exercises this helper. The manual
 [compiler/SDK diagnostic](compiler-sdk-ci-v2.md) consumes its narrowed Linux
 or explicit full projection using an exactly pinned development runtime. This
-is not production activation. The published runtime lock is unchanged and legacy tag publication
+is not production activation. The published runtime lock is unchanged and tag publication
 is blocked during migration. The complete V2 provenance, release and recovery
 graph still requires the independently released V2-capable runtime and qualified
 input collection.

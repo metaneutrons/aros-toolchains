@@ -808,35 +808,36 @@ def validate_v2_policy(documents: Documents) -> dict[str, int]:
         "V2 job output must come from the release-plan scheduler",
     )
 
-    plan = workflow_job(workflow, "plan")
+    legacy_jobs = {"plan", "sources", "cargo", "build", "compare", "compatibility", "draft-release", "recovery"}
     require(
-        "if: github.event_name == 'workflow_dispatch' && inputs.mode == 'produce'" in plan
-        and "name: Reject legacy publication during the V2 compiler and SDK migration" in plan
-        and "if: github.event_name == 'push'" in plan
-        and "exit 1" in plan,
-        "legacy plan must stay manual-produce only while retaining its unreachable old tag rejection gate",
-    )
-    publisher = workflow_job(workflow, "draft-release")
-    require(
-        "needs: [plan, compatibility]" in publisher
-        and "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')" in publisher,
-        "the V1 tag publisher must remain downstream of the manual-only legacy plan",
+        not legacy_jobs.intersection(names),
+        "the removed V1 jobs must not return to the producer workflow",
     )
     require(
-        re.search(
-            r"(?ms)^      scope:\n.*?^        options:\n          - linux-x86_64\n          - linux\n          - macos-aarch64\n          - full\n",
+        set(names) == expected_names,
+        "the producer workflow must define only the closed V2 job set",
+    )
+
+    def dispatch_options(input_name: str) -> list[str]:
+        match = re.search(
+            rf"(?ms)^      {input_name}:\n.*?^        options:\n((?:          - [^\n]*\n)+)",
             workflow,
-        ) is not None,
-        "existing manual release scopes must remain available",
-    )
-    for name in names:
-        if name in expected_names:
-            continue
-        job = workflow_job(workflow, name)
-        require(
-            not re.search(r"\bneeds:\s*(?:\[[^\]]*\bv2-|v2-)", job),
-            f"legacy job {name} must not consume diagnostic job outputs",
         )
+        require(match is not None, f"workflow_dispatch must declare {input_name} options")
+        return [line.strip()[2:] for line in match.group(1).splitlines()]
+
+    require(
+        dispatch_options("mode") == ["qualify-v2", "qualify-v2-split", "qualify-v2-full"],
+        "manual release modes must be exactly the V2 qualification modes",
+    )
+    require(
+        dispatch_options("scope") == ["linux-x86_64", "macos-aarch64", "full"],
+        "manual release scopes must be exactly linux-x86_64, macos-aarch64 and full",
+    )
+    require(
+        re.search(r"(?ms)^      mode:\n.*?^        default: qualify-v2\n", workflow) is not None,
+        "manual release mode must default to qualify-v2",
+    )
 
     require(
         "prepare-compiler-sdk-inputs-v2.py" in prepare
@@ -1765,13 +1766,10 @@ class CompilerSdkWorkflowV2Tests(unittest.TestCase):
             self.assertIn("route input must be a regular file", result.stderr)
             self.assertEqual(output.read_bytes(), b"")
 
-    def test_rejects_cross_host_runtime_download_and_legacy_route_widening(self) -> None:
+    def test_rejects_cross_host_runtime_download_and_full_qualification_loss(self) -> None:
         for job, original, replacement, reason in (
             ("v2-qualify", "name: diagnostic-v2-native-runtime-${{ matrix.host }}",
              "name: diagnostic-v2-runtime", "every native lane"),
-            ("plan", "if: github.event_name == 'workflow_dispatch' && inputs.mode == 'produce'",
-             "if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
-             "manual-produce only"),
             ("v2-prepare", "group_arguments+=(--full-qualification)",
              "group_arguments+=()", "full qualification"),
         ):
@@ -1821,14 +1819,12 @@ class CompilerSdkWorkflowV2Tests(unittest.TestCase):
                 with self.assertRaisesRegex(PolicyViolation, "shared runtime (transport|verification)"):
                     validate_v2_policy(documents)
 
-    def test_rejects_release_identity_loss_and_v1_tag_route_reconnection(self) -> None:
+    def test_rejects_release_identity_loss(self) -> None:
         cases = (
             ("v2-prepare", "release_id: ${{ steps.selection.outputs.release_id }}",
              "release_id: toolchain-dev-static", "authenticated release identity"),
             ("v2-build", "SELECTED_RELEASE_ID: ${{ needs.v2-prepare.outputs.release_id }}",
              "SELECTED_RELEASE_ID: toolchain-dev-static", "authenticated release IDs"),
-            ("draft-release", "needs: [plan, compatibility]", "needs: [compatibility]",
-             "V1 tag publisher"),
         )
         for job, before, after, reason in cases:
             with self.subTest(job=job):
@@ -2242,7 +2238,7 @@ class CompilerSdkWorkflowV2Tests(unittest.TestCase):
     def test_rejects_selected_ports_lock_drift(self) -> None:
         documents = self.new_documents()
         selection = documents.json(SELECTION)
-        selection["groups"][0]["ports_lock"] = "toolchains/compatibility-ports-v3.json"
+        selection["groups"][0]["ports_lock"] = "toolchains/compatibility-ports-gnu-rv32-v3.json"
         documents.set_json(SELECTION, selection)
         with self.assertRaisesRegex(PolicyViolation, "ports lock"):
             validate_v2_policy(documents)
