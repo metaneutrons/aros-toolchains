@@ -1113,8 +1113,9 @@ def validate_v2_policy(documents: Documents) -> dict[str, int]:
 
     require(
         "jq -r '.groups[].source_lock'" in sources
-        and "jq -r '.groups[].ports_lock'" in sources,
-        "V2 cache preparation must iterate selected compiler and compatibility locks",
+        and "jq -r 'if (.sdks | length) > 0 then .groups[].ports_lock else empty end'" in sources
+        and "jq -r '.groups[].ports_lock'" not in sources,
+        "V2 cache preparation must iterate compiler locks and load compatibility locks only for SDK selections",
     )
     require(
         "cache sources fetch --source-lock" in sources
