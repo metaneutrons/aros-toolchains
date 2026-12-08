@@ -93,13 +93,13 @@ jobs:
           printf 'tools_commit=%s\n' "$(jq -er '.tools_commit | select(test("^[0-9a-f]{40}$"))' "$selection")" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/checkout-pinned-recursive-source
         with:
-          repository: metaneutrons/AROS-NX
+          repository: aros-development-team/AROS
           ref: ${{ steps.source.outputs.source_commit }}
           fetch-depth: 0
           path: dependencies/aros
       - uses: ./.github/actions/checkout-pinned-recursive-source
         with:
-          repository: metaneutrons/AROS-NX
+          repository: aros-development-team/AROS
           ref: ${{ steps.source.outputs.source_commit }}
           fetch-depth: 0
           path: dependencies/upstream-aros

@@ -1,7 +1,7 @@
 {
   "schema": "aros-toolchain-profiles-v2",
   "family": "gnu",
-  "upstream_commit": "777552199e803c7c0c6ec34800af7506cd022229",
+  "upstream_commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
   "profiles": [
     {
       "name": "rv32-esp32p4",

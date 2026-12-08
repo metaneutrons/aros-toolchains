@@ -122,7 +122,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          repository: metaneutrons/AROS-NX
+          repository: aros-development-team/AROS
           ref: ${{ needs.inputs.outputs.source_commit }}
           fetch-depth: 1
           path: dependencies/aros
@@ -178,13 +178,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/checkout-pinned-recursive-source
         with:
-          repository: metaneutrons/AROS-NX
+          repository: aros-development-team/AROS
           ref: ${{ needs.inputs.outputs.source_commit }}
           fetch-depth: 0
           path: dependencies/aros
       - uses: ./.github/actions/checkout-pinned-recursive-source
         with:
-          repository: metaneutrons/AROS-NX
+          repository: aros-development-team/AROS
           ref: ${{ needs.inputs.outputs.source_commit }}
           fetch-depth: 0
           path: dependencies/upstream-aros

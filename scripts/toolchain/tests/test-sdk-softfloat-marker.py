@@ -456,6 +456,11 @@ def main() -> int:
     producer_root = ROOT.resolve(strict=True)
     require(source_root.is_dir() and producer_root.is_dir(), "test roots must be directories")
 
+    selection = read_json(producer_root / "toolchains/compiler-sdk-ci-selection-v2.json")
+    if not any(isinstance(sdk, dict) and sdk.get("id") == SDK_ID for sdk in selection.get("sdks", [])):
+        # A compiler-only selection carries no SDK ports lock to compare.
+        print(f"SKIP: SDK {SDK_ID} is not selected; no {INPUT_ID} ports lock to check")
+        return 0
     lock_path, lock, entry, profile = selected_lock_and_entry(producer_root)
     selected_commit = lock.get("upstream_commit")
     require(isinstance(selected_commit, str), "selected ports lock has no upstream commit")

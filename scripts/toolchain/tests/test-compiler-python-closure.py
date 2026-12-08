@@ -92,6 +92,8 @@ class CompilerPythonClosureTests(unittest.TestCase):
         validate(self.selection, self.locks, self.configure_in)
 
     def test_rejects_missing_llvm_yaml_dependency(self) -> None:
+        if "llvm" not in self.locks:
+            self.skipTest("no LLVM group is selected until the LLVM family returns")
         locks = copy.deepcopy(self.locks)
         locks["llvm"]["host_python_packages"] = [
             package
