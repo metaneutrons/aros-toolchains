@@ -56,22 +56,13 @@ an Actions artifact is not a substitute for the checkout's lock.
 
 ## Release matrix
 
-The release workflow currently qualifies three **build hosts** and three
-**AROS target profiles**:
+macOS Intel and RISC-V are not release targets. Releases are qualified for
+Linux x86-64, Linux AArch64 and macOS AArch64 hosts. The published index and
+consumer lock determine actual availability; a checkout does not necessarily
+enable every host and profile. Each release records its exact assets,
+checksums, SBOMs, and provenance.
 
-| Build host | `pc-x86_64` | `arm-raspi` | `rpi-aarch64` |
-| --- | :---: | :---: | :---: |
-| Linux x86-64 | Yes | Yes | Yes |
-| Linux AArch64 | Yes | Yes | Yes |
-| macOS AArch64 | Yes | Yes | Yes |
-
-macOS Intel and RISC-V are not release targets. The published index and
-consumer lock determine actual availability; the table describes the
-qualification matrix, not a promise that every checkout enables every
-profile. Each release records its exact assets, checksums, SBOMs, and
-provenance.
-
-Each archive contains host-native Clang/LLVM tools, the AROS collector, C++
+Each archive contains the host-native compiler tools (GCC and binutils for the GNU groups), the AROS collector, C++
 runtimes, and a machine-readable manifest. A matching Developer sysroot still
 comes from the AROS build. These archives are not bootable images or complete
 SDKs.
@@ -81,13 +72,14 @@ SDKs.
 [Release Please](https://github.com/googleapis/release-please-action) prepares
 the version and changelog pull request. It never creates a tag or publishes a
 GitHub Release. After review and merge, one new annotated tag on the exact
-producer commit starts the full qualification:
+producer commit starts the qualification.
 
-1. Pin exact AROS, producer, and `aros-tools` commits and source trees.
-2. Build each of the nine host/profile combinations twice and compare bytes.
-3. Run compatibility and relocation checks, then assemble a draft with a
-   closed asset inventory, checksums, SBOMs, and provenance.
-4. Independently inspect the complete draft before publishing it unchanged.
+Releases are qualified by the V2 path in `toolchain-release.yml` (modes
+`qualify-v2`, `qualify-v2-split` and `qualify-v2-full`), together with
+`toolchain-compilers-v2.yml` and `toolchain-sdk-v2.yml`. The earlier V1
+pipeline (`produce` and `recover` modes) was removed on 2026-12-08. See the
+[compiler and SDK qualification](toolchains/compiler-sdk-ci-v2.md) for the
+stages.
 
 Stable tags use `vMAJOR.MINOR.PATCH`; candidates use
 `vMAJOR.MINOR.PATCH-rc.N`. Product version `v0.1.0` and artifact schema
@@ -96,8 +88,7 @@ be repaired in place. Branch and manual runs are non-publishing diagnostics.
 The GitHub display title is `AROS Toolchains <tag>` (for example,
 `AROS Toolchains v0.1.4`); the title is presentation only and never changes
 the immutable tag, asset names, checksums, or provenance.
-See the [producer contract](toolchains/README.md) for exact gates and recovery
-rules.
+See the [producer contract](toolchains/README.md) for the gates.
 
 ## Contributing
 

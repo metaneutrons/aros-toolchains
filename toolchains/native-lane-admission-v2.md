@@ -211,5 +211,5 @@ SDK product versions remain source-owned and independent. These tag-bound byte
 readbacks still do not issue publication authority. A product tag additionally
 records and signs complete native qualification, but durable recovery readback,
 the final Release Please production trigger and isolated publication audit must
-still be wired and verified before publication. The retained V1 publisher cannot
-receive a tag push.
+still be wired and verified before publication. The V1 publisher was removed on
+2026-12-08.

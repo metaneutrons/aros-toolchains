@@ -19,8 +19,8 @@ candidate assembler. Neither selection grants package or release admission.
 
 ## Policy basis
 
-- LLVM: the reviewed V1 tools, C++ headers/libraries and builtins contract is
-  retained as declarative data. Only PC requires the 32-bit collector and i386
+- LLVM: the reviewed tools, C++ headers/libraries and builtins contract of the
+  removed V1 pipeline is retained as declarative data. Only PC requires the 32-bit collector and i386
   builtins. The exact version remains bound to the locked LLVM source.
 - GNU: the native collector installer defines flat target-prefixed programs,
   tuple-local linker/strip/collector aliases, both collector manifests and the

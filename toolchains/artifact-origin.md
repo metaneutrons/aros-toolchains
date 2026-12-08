@@ -67,7 +67,8 @@ The `record` and `verify` commands consume the executing workflow's
 independently supplied `GITHUB_*` context. `verify-source` keeps that current
 caller context separate from an explicitly selected original run and attempt.
 Complete compiler-family production workflow integration remains separate work;
-the retained legacy production graph does not invoke this helper.
+the V1 production graph that did not invoke this helper was removed on
+2026-12-08.
 
 The non-publishing `qualify-v2` SDK owner now uses the helper after successful
 native generation. `retain-sdk-owner-payload-v2` stages each explicitly selected

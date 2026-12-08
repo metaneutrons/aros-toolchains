@@ -731,6 +731,6 @@ download/readback. Never use a fixed legacy asset count for V2.
 
 Public URLs, immutable release state and fresh locked compiler/SDK consumer
 installation must be verified afterward. Failed candidates remain untouched.
-The V1 recovery workflow cannot consume V2 artifacts. V2 recovery must preserve
+The V1 recovery workflow was removed on 2026-12-08. V2 recovery must preserve
 the original tagged owners, qualification and signatures while using a separate
 authentic recovery caller; it cannot rebuild history or manufacture acceptance.

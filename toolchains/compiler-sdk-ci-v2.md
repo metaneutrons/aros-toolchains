@@ -151,9 +151,8 @@ Preparation jobs have only `contents: read`. SDK owning jobs additionally need
 `actions: read`, `id-token: write` and `attestations: write` for original artifact
 observation and keyless transport signing. They have no publication environment,
 long-lived publication credential, contents-write permission or release/tag
-mutation. They cannot reach the retained
-legacy release graph. Tag-triggered legacy production fails closed during this
-V2 migration. Historical tags and published assets are unchanged.
+mutation. The V1 release graph was removed on 2026-12-08. Historical tags and
+published assets are unchanged.
 
 After diagnostic qualification, publication still needs the released V2-capable
 runtime, the complete three-host matrix, owning-job artifact admission, signed

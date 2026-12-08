@@ -38,7 +38,7 @@ mode is removed once the split path is accepted.
 
 Non-goals:
 
-- The legacy `produce`/`recover` pipeline.
+- The legacy `produce`/`recover` pipeline (removed on 2026-12-08).
 - Local (self-hosted) runners. Origin verification keeps
   `--deny-self-hosted-runners`.
 
