@@ -61,24 +61,6 @@
       "size": 531992
     },
     {
-      "component": "zstd",
-      "version": "1.5.7",
-      "purpose": "target-build-dependency",
-      "filename": "zstd-1.5.7.tar.gz",
-      "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
-      "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
-      "size": 2434947
-    },
-    {
-      "component": "unicode-ucd",
-      "version": "16.0.0",
-      "purpose": "target-build-dependency",
-      "filename": "UCD.zip",
-      "url": "https://www.unicode.org/Public/16.0.0/ucd/UCD.zip",
-      "sha256": "c86dd81f2b14a43b0cc064aa5f89aa7241386801e35c59c7984e579832634eb2",
-      "size": 9020779
-    },
-    {
       "component": "codesets",
       "version": "6.22",
       "purpose": "target-build-dependency",
