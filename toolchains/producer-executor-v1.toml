@@ -2,7 +2,7 @@ schema_version = 2
 contract_id = "aros-toolchain-producer-v1"
 contract_path = "contracts/toolchain-producer-v1.toml"
 contract_sha256 = "dad497dab555beeb9c1dd79e10b8804cb7a248dbcb5bc7394fe9510bdc0b9a31"
-tools_commit = "7753a6bc0a962391646ff874ce6cc07ebf4b5c0e"
+tools_commit = "b4256e884e8f028d234e8166741d96319af72431"
 
 [[groups]]
 id = "gnu-rv32"
