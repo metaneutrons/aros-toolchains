@@ -3,7 +3,7 @@
   "groups": [
     {
       "group_id": "gnu-rv32",
-      "source_lock_sha256": "c1f20ec88fd706affade2b964459da329bc8380475d1a8420430bf8ffb158949",
+      "source_lock_sha256": "d514ea77a10c6d8e2e8cfcf3aa337cab9fcd3e42d7073661d2353b9f10bfdb4d",
       "profiles_sha256": "7401913d20868aa41678588774ec3e9494593a6aa66a402f34bd9cc40eaabe2a",
       "profiles": {
         "rv32-esp32p4": [
