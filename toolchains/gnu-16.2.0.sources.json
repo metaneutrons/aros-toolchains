@@ -222,6 +222,15 @@
       "url": "https://github.com/aros-development-team/external-sources/raw/d4b2569b8374ce07aec4498dcf279b79e395225c/zlib.tar.gz",
       "sha256": "9298ad1c8498a60cd10f97b5724955fcac4f0343ecdc1ec80ceecfe43cd92cc5",
       "size": 623873
+    },
+    {
+      "component": "zstd",
+      "version": "1.5.7",
+      "purpose": "target-build-dependency",
+      "filename": "zstd-1.5.7.tar.gz",
+      "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+      "size": 2434947
     }
   ],
   "host_python_packages": [

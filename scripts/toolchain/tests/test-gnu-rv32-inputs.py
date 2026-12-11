@@ -15,7 +15,7 @@ PROFILE_PATH = REPOSITORY_ROOT / "toolchains/profiles-gnu-rv32-v2.json"
 SOURCE_LOCK_PATH = REPOSITORY_ROOT / "toolchains/gnu-16.2.0.sources.json"
 COMPATIBILITY_PORTS_LOCK_PATH = REPOSITORY_ROOT / "toolchains/compatibility-ports-gnu-rv32-v3.json"
 EXPECTED_PROFILE_SHA256 = "9d6b7db6d1bdb16c9d37dfa5a7ddc94ec0ee594afc1bda53c2a466a5e6f6f416"
-EXPECTED_SOURCE_LOCK_SHA256 = "c1f20ec88fd706affade2b964459da329bc8380475d1a8420430bf8ffb158949"
+EXPECTED_SOURCE_LOCK_SHA256 = "d514ea77a10c6d8e2e8cfcf3aa337cab9fcd3e42d7073661d2353b9f10bfdb4d"
 EXPECTED_COMPATIBILITY_PORTS_LOCK_SHA256 = "677374d2c5e85aee222c577d5e0feb988833bf9db4425ec69f2456f15dd240e4"
 
 MEASURED_UCD_INPUT = {
@@ -69,6 +69,7 @@ SOURCE_VERSIONS = {
     "zstd-workbench": "1.6.0",
     "xz": "5.8.4",
     "zlib": "1.3.1-chromium-63d7e16",
+    "zstd": "1.5.7",
 }
 SOURCE_PATCHES = {
     "gcc": "tools/crosstools/gnu/gcc-16.2.0-aros.diff",
@@ -94,6 +95,7 @@ SOURCE_PATCHES = {
     "zstd-workbench": None,
     "xz": "workbench/libs/lzma/xz-5.8.4-aros.diff",
     "zlib": "workbench/libs/z/zlib-aros.diff",
+    "zstd": None,
 }
 HOST_PYTHON_VERSIONS = {
     "mako": "1.3.10",
@@ -367,7 +369,7 @@ def main() -> None:
     ]
     expect_scope_failure(
         "omitted source entry",
-        "GNU 16.2.0 source lock must contain exactly the measured 23 entries",
+        "GNU 16.2.0 source lock must contain exactly the measured 24 entries",
         lambda: require_source_lock_scope(omitted_source_probe),
     )
 
