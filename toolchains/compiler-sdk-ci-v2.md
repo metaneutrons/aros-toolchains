@@ -32,7 +32,7 @@ commit; the checkout is never modified.
    should make it unnecessary (`source-overlays/overlays.toml`). The selection
    lists no SDK products yet, so the run qualifies compilers only; SDK
    generation from upstream follows separately. The tools commit is the
-   `aros-tools` 0.6.19 release commit, whose producer contract builds
+   `aros-tools` 0.6.21 release commit, whose producer contract builds
    upstream's `crosstools` target. The LLVM group is not selected until the
    LLVM family returns. No new diagnostic run is automatically authorized by
    updating this pin.
