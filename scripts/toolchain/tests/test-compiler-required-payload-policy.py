@@ -36,7 +36,7 @@ def check_contract(policy):
         if set(group["profiles"]) != {profile["name"] for profile in profiles}:
             raise ValueError("required-payload profile closure differs")
 
-    gnu = set(groups["gnu-rv32"]["profiles"]["rv32-esp32p4"])
+    gnu = set(groups["gnu"]["profiles"]["rv32-esp32p4"])
     required_gnu = {
         "riscv-aros-gcc", "riscv-aros-g++", "riscv-aros-collect-aros",
         "riscv-aros/bin/collect-aros", "riscv-aros/bin/ld", "riscv-aros/bin/strip",

@@ -4,6 +4,57 @@
   "upstream_commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
   "profiles": [
     {
+      "name": "pc-x86_64",
+      "configure_target": "pc-x86_64",
+      "upstream_output_target": "pc-x86_64",
+      "target_triple": "x86_64-aros",
+      "cpu": "x86_64",
+      "platform": "pc",
+      "float_abi": "",
+      "capabilities": [
+        "c",
+        "cxx",
+        "libgcc",
+        "libstdcxx",
+        "libsupcxx",
+        "standalone-collector"
+      ]
+    },
+    {
+      "name": "arm-raspi",
+      "configure_target": "raspi-armhf",
+      "upstream_output_target": "raspi-arm",
+      "target_triple": "arm-aros",
+      "cpu": "arm",
+      "platform": "raspi",
+      "float_abi": "hard",
+      "capabilities": [
+        "c",
+        "cxx",
+        "libgcc",
+        "libstdcxx",
+        "libsupcxx",
+        "standalone-collector"
+      ]
+    },
+    {
+      "name": "rpi-aarch64",
+      "configure_target": "raspi-aarch64",
+      "upstream_output_target": "raspi-aarch64",
+      "target_triple": "aarch64-aros",
+      "cpu": "aarch64",
+      "platform": "raspi",
+      "float_abi": "",
+      "capabilities": [
+        "c",
+        "cxx",
+        "libgcc",
+        "libstdcxx",
+        "libsupcxx",
+        "standalone-collector"
+      ]
+    },
+    {
       "name": "rv32-esp32p4",
       "configure_target": "esp32p4-riscv",
       "upstream_output_target": "esp32p4-riscv-smp",

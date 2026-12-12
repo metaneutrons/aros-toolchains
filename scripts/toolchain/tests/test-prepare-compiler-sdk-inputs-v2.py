@@ -36,7 +36,7 @@ class PreparationPolicyTests(unittest.TestCase):
 
     def test_committed_selection_is_structurally_valid(self):
         selected = MODULE.validate_selection(self.committed())
-        self.assertEqual([group["id"] for group in selected["groups"]], ["gnu-rv32"])
+        self.assertEqual([group["id"] for group in selected["groups"]], ["gnu"])
         self.assertEqual(selected["sdks"], [])
 
     def test_fixture_selection_with_one_sdk_is_structurally_valid(self):
