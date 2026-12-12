@@ -20,7 +20,7 @@ source code.
 
 | Component | Responsibility |
 | --- | --- |
-| [Upstream AROS](https://github.com/aros-development-team/AROS) or [AROS-NX](https://github.com/metaneutrons/AROS-NX) | Supplies the operating-system source, build rules, and matching Developer sysroot. A checkout may pin a released compiler in `aros-toolchains.lock.toml`. |
+| [Upstream AROS](https://github.com/aros-development-team/AROS) | Supplies the operating-system source and build rules, used unmodified at an exact commit. Fixes that upstream has not merged yet are applied from a digest-bound source overlay to a private copy. |
 | [`aros-tools`](https://github.com/metaneutrons/aros-tools) | Supplies the `aros` command to build, install, and verify a toolchain. |
 | **This repository** | Pins the producer inputs, runs independent build and compatibility checks, and publishes measured archives. |
 
@@ -56,22 +56,13 @@ an Actions artifact is not a substitute for the checkout's lock.
 
 ## Release matrix
 
-The release workflow currently qualifies three **build hosts** and three
-**AROS target profiles**:
+macOS Intel and RISC-V are not release targets. Releases are qualified for
+Linux x86-64, Linux AArch64 and macOS AArch64 hosts. The published index and
+consumer lock determine actual availability; a checkout does not necessarily
+enable every host and profile. Each release records its exact assets,
+checksums, SBOMs, and provenance.
 
-| Build host | `pc-x86_64` | `arm-raspi` | `rpi-aarch64` |
-| --- | :---: | :---: | :---: |
-| Linux x86-64 | Yes | Yes | Yes |
-| Linux AArch64 | Yes | Yes | Yes |
-| macOS AArch64 | Yes | Yes | Yes |
-
-macOS Intel and RISC-V are not release targets. The published index and
-consumer lock determine actual availability; the table describes the
-qualification matrix, not a promise that every checkout enables every
-profile. Each release records its exact assets, checksums, SBOMs, and
-provenance.
-
-Each archive contains host-native Clang/LLVM tools, the AROS collector, C++
+Each archive contains the host-native compiler tools (GCC and binutils for the GNU groups), the AROS collector, C++
 runtimes, and a machine-readable manifest. A matching Developer sysroot still
 comes from the AROS build. These archives are not bootable images or complete
 SDKs.
@@ -81,13 +72,14 @@ SDKs.
 [Release Please](https://github.com/googleapis/release-please-action) prepares
 the version and changelog pull request. It never creates a tag or publishes a
 GitHub Release. After review and merge, one new annotated tag on the exact
-producer commit starts the full qualification:
+producer commit starts the qualification.
 
-1. Pin exact AROS, producer, and `aros-tools` commits and source trees.
-2. Build each of the nine host/profile combinations twice and compare bytes.
-3. Run compatibility and relocation checks, then assemble a draft with a
-   closed asset inventory, checksums, SBOMs, and provenance.
-4. Independently inspect the complete draft before publishing it unchanged.
+Releases are qualified by the V2 path in `toolchain-release.yml` (modes
+`qualify-v2`, `qualify-v2-split` and `qualify-v2-full`), together with
+`toolchain-compilers-v2.yml` and `toolchain-sdk-v2.yml`. The earlier V1
+pipeline (`produce` and `recover` modes) was removed on 2026-12-08. See the
+[compiler and SDK qualification](toolchains/compiler-sdk-ci-v2.md) for the
+stages.
 
 Stable tags use `vMAJOR.MINOR.PATCH`; candidates use
 `vMAJOR.MINOR.PATCH-rc.N`. Product version `v0.1.0` and artifact schema
@@ -96,12 +88,11 @@ be repaired in place. Branch and manual runs are non-publishing diagnostics.
 The GitHub display title is `AROS Toolchains <tag>` (for example,
 `AROS Toolchains v0.1.4`); the title is presentation only and never changes
 the immutable tag, asset names, checksums, or provenance.
-See the [producer contract](toolchains/README.md) for exact gates and recovery
-rules.
+See the [producer contract](toolchains/README.md) for the gates.
 
 ## Contributing
 
-Changes to AROS source semantics belong in AROS or AROS-NX; changes to the
+Changes to AROS source semantics belong in upstream AROS; changes to the
 `aros` CLI belong in `aros-tools`. Contribute here when the release recipe,
 locked inputs, compatibility evidence or publication policy needs to change.
 
@@ -109,7 +100,8 @@ Pull requests run the producer contract suite. To run it locally, supply a
 checkout matching the pinned AROS source contract:
 
 ```console
-AROS_TEST_SOURCE_ROOT=/absolute/path/to/AROS-NX \
+AROS_TEST_SOURCE_ROOT=/absolute/path/to/AROS \
+AROS_TEST_V2_SOURCE_ROOT=/absolute/path/to/AROS \
   scripts/toolchain/tests/test-producer.sh
 ```
 

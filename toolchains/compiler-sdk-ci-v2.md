@@ -4,8 +4,9 @@ The `toolchain-release.yml` workflow has a narrowed `qualify-v2` mode, a
 `qualify-v2-split` mode and a complete `qualify-v2-full` mode; all are
 nonpublishing. The narrowed tier is Linux x86-64 only. Its compiler groups,
 SDK product versions and source selections are declared in
-`compiler-sdk-ci-selection-v2.json`; source profiles and sealed consumer
-contracts remain owned by AROS-NX.
+`compiler-sdk-ci-selection-v2.json`. The source is pristine
+[upstream AROS](https://github.com/aros-development-team/AROS) at an exact
+commit; the checkout is never modified.
 
 ## Execution
 
@@ -20,28 +21,21 @@ contracts remain owned by AROS-NX.
    The independently hash-bound [required payload policy](compiler-required-payload.md)
    must cover the complete native compiler plan before scheduling starts. Its
    retained selection is metadata only, not package or release qualification.
-   Before this preparation, run the selected source's CI contract, GNU recipe,
-   hygiene and SDK exporter checks. Locked product-source transport uses the
-   measured repository Zlib seed and a separately fetched, locked Mesa seed
-   offline. The verified selected CLI fetches the complete source-owned plan
-   into a fresh preparation cache before this offline admission; it does not
-   repeat the fragile upstream Zlib request. Mesa remains an exact-byte input,
-   not a vendored producer asset. The preflight admits every seed and exported
-   object against its selected source lock. Child configuration homes are private. Bounded step logs
-   and a source-only report survive failures. These checks do not replace
-   AROS-NX's required product CI or qualify SDK generation.
-   Diagnostic source `6b6da00f26e97b5eadbbe69c32390f955938f4c2` contains the
-   SDK admission fixes found by the Linux qualification of
-   AROS-NX pull request 120, which selects LLVM 23.1.0 for the native SDKs,
-   seals the ESP32-P4 contracts for it and pins `aros-tools` 0.6.11. It is not a
-   claim that this head has passed protected-main product CI. The `llvm` group
-   now locks the LLVM 23.1.0 monorepo archive with its six AROS patches, so its
-   required compiler runtime paths use `lib/clang/23.1.0`. The tools commit is
-   the `aros-tools` 0.6.11 release commit; the producer contract digest is
-   unchanged from the earlier pin. The source selects Chromium Zlib `2b1b62fe`
-   (repository seed `chromium-zlib-2b1b62fe.tar.gz`), Mesa 26.2.5 and libpng
-   1.6.59; the SDK ports lock and the preflight roles follow. No new
-   diagnostic run is automatically authorized by updating this pin.
+   The selected source is upstream AROS
+   `f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea`. Upstream carries no
+   source-owned CI contracts, GNU recipe regression scripts or SDK exporters,
+   so preparation runs no source preflight; host prerequisites come from the
+   producer's `scripts/ci/install-build-prerequisites.sh`. The `gnu-rv32`
+   group applies the digest-bound source overlay in
+   `source-overlays/upstream.overlay.json` to a private copy of the
+   checkout. Each overlay entry points at the upstream pull request that
+   should make it unnecessary (`source-overlays/overlays.toml`). The selection
+   lists no SDK products yet, so the run qualifies compilers only; SDK
+   generation from upstream follows separately. The tools commit is the
+   `aros-tools` 0.6.21 release commit, whose producer contract builds
+   upstream's `crosstools` target. The LLVM group is not selected until the
+   LLVM family returns. No new diagnostic run is automatically authorized by
+   updating this pin.
 3. Fetch and verify compiler, compatibility and Python sources once. Prepare
    each selected host's Cargo generation with that host's exact native Cargo,
    repeat its fetch offline, and verify it before fan-out. Cargo executable
@@ -108,14 +102,13 @@ when present. Only those two explicit files are selected; each is bounded to
 SDK command remains failed. These logs explain subordinate compiler/linker
 errors; they are not execution receipts or release evidence.
 
-The current selection derives eight compiler builds, four comparisons and
-four SDK candidates on this host. The scheduler does not hardcode those counts.
-All four SDK products start at `0.1.0`; this does not select a future repository
-release version or rename public target profiles.
+The current selection derives one compiler lane (`gnu-rv32`,
+`rv32-esp32p4`) per host, built twice for A/B comparison, and no SDK
+candidates. The scheduler does not hardcode those counts. With no SDK lanes,
+the `v2-sdk` job is skipped instead of starting an empty matrix.
 
-Both compiler production and classic compatibility use the selected clean
-AROS-NX revision. This is not a claim of qualification against unmodified vanilla
-AROS. SDK identities separately bind the source commit/tree, engine-free content,
+Compiler production uses the selected clean upstream AROS revision plus the
+digest-bound source overlay. SDK identities separately bind the source commit/tree, engine-free content,
 sealed contract, ABI and explicitly selected reproducibility epoch.
 
 ## Safety and remaining release work
@@ -158,9 +151,8 @@ Preparation jobs have only `contents: read`. SDK owning jobs additionally need
 `actions: read`, `id-token: write` and `attestations: write` for original artifact
 observation and keyless transport signing. They have no publication environment,
 long-lived publication credential, contents-write permission or release/tag
-mutation. They cannot reach the retained
-legacy release graph. Tag-triggered legacy production fails closed during this
-V2 migration. Historical tags and published assets are unchanged.
+mutation. The V1 release graph was removed on 2026-12-08. Historical tags and
+published assets are unchanged.
 
 After diagnostic qualification, publication still needs the released V2-capable
 runtime, the complete three-host matrix, owning-job artifact admission, signed
@@ -190,12 +182,8 @@ select distinct complete-matrix routes; unsupported pairs fail without JSON.
 These checks do not authorize publication or convert diagnostics into releases.
 
 Dispatch only after both exact tools and source commits are remotely available,
-the selected tools checks and producer contracts are green, and the source
-SDK exporters, source-contract/hygiene and locked-source checks have passed.
-The diagnostic deliberately qualifies a development CLI/source combination;
-the ordinary AROS-NX product matrix must also pass before that source PR can
-merge, but it may first need a newer published CLI. Do not remove source-owned
-ABI contracts or suppress a failed product check to make an older CLI pass.
+and the selected tools checks and producer contracts are green. Do not
+suppress a failed check to make an older CLI pass.
 
 ```sh
 gh workflow run toolchain-release.yml --repo metaneutrons/aros-toolchains \
@@ -215,6 +203,20 @@ selection in the production job layout instead: one native compiler job per
 copy, then the SDK job from the owned compilers, each with its own six-hour
 limit. It accepts the same optional `diagnostic_group`, stays on the branch
 event and the development runtime, and remains nonpublishing and incomplete.
+
+The SDK job matrix is not the compiler lane matrix. The native release plan
+lists the SDK generations it requires (`sdk_generation_lanes`), and the workflow
+runs one SDK job per compiler lane that appears there (`sdk_lane_matrix`). The
+`llvm` group has no SDK generation on `macos-aarch64`: that SDK job exceeds the
+six-hour limit of a GitHub-hosted macOS runner (aros-toolchains issue 119), and
+release evidence must come from GitHub-hosted runners, so a self-hosted runner is
+not an option. The macOS host still builds and compares both LLVM compiler
+copies. SDK packages are host-independent, so no package is lost; what is given
+up is the proof that the macOS-hosted LLVM compiler generates the same SDK
+bytes as the Linux-hosted ones. The `gnu-rv32` group keeps all three hosts. The
+host policy is owned by aros-tools (`sdk_generation_required_on_host`); the
+scripts here only check that the list is a closed, sorted subset of the SDK,
+compiler profile and host product.
 
 For the complete native non-publishing matrix, explicitly select
 `mode=qualify-v2-full` and `scope=full` on a reviewed branch. The workflow rejects
@@ -337,3 +339,53 @@ development build, and original-owner verification, complete native matrix
 readback, combined inventory, signatures and isolated release gates remain
 required. Do not dispatch the full matrix while a known compiler A/B defect
 still requires a narrowed diagnostic.
+
+## Observing SDK reuse and ABI changes
+
+The split SDK workflow records a prediction for each product before starting
+its generation jobs. The first run builds a baseline. Later runs compare the
+selected source, target contract, build settings, tools pin and signed compiler
+archive digests with the preceding successful SDK dispatch on the same branch.
+Unclassified source or producer changes predict a build. A compiler archive
+repacked with different bytes also predicts a build.
+
+Every SDK still builds on every selected host. The workflow compares its
+verified installed tree digest with the baseline after native readback. The
+Actions summary reports each prediction and its outcome. A `false-reuse`
+means the inputs appeared equal but SDK files changed. A `conservative-build`
+means the inputs changed and the installed files remained identical. The
+archive digest is recorded separately because its embedded provenance can change.
+
+The signed `sdk-reuse-<run>-<attempt>` artifact contains the per-product
+observations. Download and authenticate the previous report against its
+workflow, branch, commit and exact attempt before using it as a baseline. The
+workflow does this automatically. A missing, expired or unauthenticated report
+starts a new baseline.
+
+The representative Linux x86-64 generation measures public library vectors
+and selected Exec structure sizes, alignments and member offsets with the
+target compiler. Its generation record, link receipt, SDK identity and tree
+digest must agree with the final native readback. A changed public slot or
+member offset can identify a break even when a sample program does not use
+that interface. `no-break-observed` covers only the measured interfaces.
+
+The report also retains the original C application from the native link proof
+for later execution against a new OS image. The SDK workflow has no bootable
+OS image, so its runtime result is `not-run`. Changed headers, static libraries
+or startup objects can justify a new SDK even when existing applications still
+run. Skipping a build will require validated predictions and a release format
+that can bind an older SDK to its original qualification.
+
+For a local PC replay, supply the digest of the authenticated observation and
+the expected digest of a bootable PC x86-64 AROS CD configured for serial
+kernel debug output with L:debug-handler installed. The tool stages a private copy, checks the embedded executable and
+reads its exit status in the guest through QEMU's serial port.
+
+```sh
+python3 scripts/toolchain/sdk-runtime-probe-v1.py replay \
+  --report sdk-reuse-observation.json --report-sha256 "$VERIFIED_REPORT_SHA256" \
+  --iso "$CANDIDATE_AROS_ISO" --iso-sha256 "$EXPECTED_ISO_SHA256"
+```
+
+Only a guest pass returns success. A failed application, a missing boot hook
+or a timeout leaves runtime compatibility unconfirmed.

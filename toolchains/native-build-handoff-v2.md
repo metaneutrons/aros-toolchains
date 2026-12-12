@@ -2,7 +2,7 @@
 
 The local `build-lane-v2.sh` adapter and `build-native-lane-v2` composite action
 implement one build side, not the complete release workflow. They do not change
-the active LLVM/V1 workflow, runtime lock, executor declaration or source pins.
+the active workflow, runtime lock, executor declaration or source pins.
 Activation still requires an independently published V2-capable runtime and a
 qualified native input collection. No prospective release values belong here.
 

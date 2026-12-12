@@ -162,7 +162,8 @@ environment.write_bytes(b'{"original":"authenticated environment bytes"}\n')
 transport = {
     "schema": "aros-toolchain-native-lane-transport-v2",
     "assurance": "transport-byte-readback-only",
-    "files": {"payload.index": {
+    "output_files": {"evidence/measurement.json": {
+        "path": str(transport_dir / "payload.index"),
         "sha256": sha((transport_dir / "payload.index").read_bytes()),
         "size": (transport_dir / "payload.index").stat().st_size,
     }},
@@ -415,6 +416,15 @@ class CollectCompilerOwnersProcessTests(unittest.TestCase):
         self.assertTrue(all("--same-attempt" in entry["args"] for entry in readers))
         self.assertEqual(sum(entry["stage"] == "transport" for entry in stages), 24)
         self.assertEqual(list(self.operations.glob(".compiler-owner-collection-v2.*")), [])
+
+    def test_prior_run_collection_reads_every_owner_without_same_attempt(self) -> None:
+        # Split qualification: the SDK run collects the compiler run's owners,
+        # so no reader may claim the current attempt.
+        result = self.run_wrapper(["--forbidden-prefix", "/var/forbidden"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        readers = [entry for entry in self.stages() if entry["stage"] == "reader"]
+        self.assertEqual(len(readers), 24)
+        self.assertTrue(all("--same-attempt" not in entry["args"] for entry in readers))
 
     def test_invalid_collection_stops_before_cli_or_root(self) -> None:
         arguments = self.arguments()

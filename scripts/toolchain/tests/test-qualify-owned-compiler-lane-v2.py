@@ -186,7 +186,7 @@ class QualifyOwnedCompilerLaneTests(unittest.TestCase):
         self.profiles = self._file(self.inputs / "profiles.json", b'{"fixture":"profiles"}\n')
         self.selection = self._file(
             self.base / "selection.json",
-            b'{"groups":[{"id":"rv32","ports_lock":"toolchains/compatibility-ports-v3.json"}]}\n',
+            b'{"groups":[{"id":"rv32","ports_lock":"toolchains/compatibility-ports-sdk-v3.json"}]}\n',
         )
         self.owner_a = self._file(self.base / "owner-a-selection.json", b'{"owner":"a"}\n')
         self.owner_b = self._file(self.base / "owner-b-selection.json", b'{"owner":"b"}\n')
@@ -207,7 +207,7 @@ class QualifyOwnedCompilerLaneTests(unittest.TestCase):
             self.base / "release-plan.json",
             (json.dumps(plan, separators=(",", ":")) + "\n").encode(),
         )
-        ports = self.producer / "toolchains/compatibility-ports-v3.json"
+        ports = self.producer / "toolchains/compatibility-ports-sdk-v3.json"
         ports.parent.mkdir(parents=True)
         self._file(ports, b'{"fixture":"ports"}\n')
 
@@ -315,7 +315,7 @@ class QualifyOwnedCompilerLaneTests(unittest.TestCase):
             self.assertEqual(values["--preset"], PRESET)
             self.assertEqual(values["--host"], HOST)
             self.assertEqual(values["--copy"], copy)
-            self.assertEqual(values["--release-id"], "toolchain-dev-0123456789ab")
+            self.assertEqual(values["--release-id"], "v0.0.0-dev.sha0123456789ab")
             self.assertEqual(values["--root"], str(self.root / f"compiler-{copy}"))
             self.assertEqual(values["--forbidden-prefix"], str(self.operations))
         compare = events[-1]["args"]
@@ -333,6 +333,25 @@ class QualifyOwnedCompilerLaneTests(unittest.TestCase):
         args[args.index("--host") + 1] = host
         return subprocess.run(["/bin/bash", str(self.script), *args], capture_output=True,
                               text=True, check=False, env=self.env)
+
+    def test_split_sdk_run_reads_compiler_owners_from_the_compiler_run(self) -> None:
+        # Split qualification: the SDK run names the compiler workflow as the
+        # owner source and omits --same-attempt, so each read uses the
+        # prior-run verification path of read-native-owner-v2.sh.
+        compiler_workflow = ".github/workflows/toolchain-compilers-v2.yml"
+        args = self._owner_args()
+        args[args.index("--source-workflow") + 1] = compiler_workflow
+        args[args.index("--workflow") + 1] = ".github/workflows/toolchain-sdk-v2.yml"
+        result = self._run(args)
+        self.assertEqual(result.returncode, 77, result.stderr)
+        events = self._events()
+        self.assertEqual([event["stage"] for event in events],
+                         ["release-plan", "read-a", "read-b", "compare"])
+        for read in (event for event in events if str(event["stage"]).startswith("read-")):
+            read_args = read["args"]
+            self.assertNotIn("--same-attempt", read_args)
+            self.assertEqual(read_args[read_args.index("--source-workflow") + 1], compiler_workflow)
+            self.assertEqual(read_args[read_args.index("--source-ref") + 1], SOURCE_REF)
 
     def test_darwin_aliases_resolve_real_xcode_roles_before_sdk_selection(self) -> None:
         xcrun = '#!/bin/bash\n[[ "$1" == --find ]] || exit 8\ncase "$2" in ar|ranlib) printf "/usr/bin/%s\\n" "$2";; *) exit 9;; esac\n'
@@ -389,7 +408,7 @@ class QualifyOwnedCompilerLaneTests(unittest.TestCase):
         args = self._owner_args()
         args[args.index("--source-ref") + 1] = "refs/tags/v0.2.0"
         for suffix in ([], ["--release-id", "v0.2.1"],
-                       ["--release-id", "toolchain-dev-0123456789ab"]):
+                       ["--release-id", "v0.0.0-dev.sha0123456789ab"]):
             with self.subTest(suffix=suffix):
                 result = self._run(args + suffix)
                 self.assertNotEqual(result.returncode, 0)

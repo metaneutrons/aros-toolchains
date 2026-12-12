@@ -444,7 +444,7 @@ class ReadNativeOwnerProcessTests(unittest.TestCase):
             host=host, preset=preset, copy=copy, producer=producer, workflow=workflow, ref=ref)))
 
     def _select_profiles(self, family: str) -> str:
-        name = "profiles-gnu-rv32-v2.json" if family == "gnu" else "profiles-v1.json"
+        name = "profiles-gnu-rv32-v2.json" if family == "gnu" else "profiles-sdk-llvm-v2.json"
         source = Path(__file__).resolve().parents[3] / "toolchains" / name
         self.profiles.write_bytes(source.read_bytes())
         self.recipe_doc = recipe_document(

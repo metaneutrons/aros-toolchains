@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 import copy
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
 import io
@@ -274,6 +274,50 @@ class CanonicalMetadataTests(unittest.TestCase):
                     origin.parse_json(raw)
 
 
+class SplitQualificationContextTests(unittest.TestCase):
+    """The compiler and SDK runs of one producer commit form one admitted pair."""
+
+    def contexts(self, **compiler: object) -> tuple[dict, dict]:
+        sdk = {
+            "repository": "example/project", "repository_id": 7, "producer_commit": "a" * 40,
+            "source_ref": "refs/heads/main", "workflow": origin.SPLIT_SDK_WORKFLOW,
+            "run_id": 20, "run_attempt": 1,
+        }
+        return {**sdk, "workflow": origin.SPLIT_COMPILER_WORKFLOW, "run_id": 10, **compiler}, sdk
+
+    def test_a_matching_pair_is_admitted(self) -> None:
+        compiler, sdk = self.contexts()
+        self.assertEqual(origin.require_split_contexts(compiler, sdk), (compiler, sdk))
+        self.assertEqual(origin.require_split_events("workflow_dispatch", "workflow_dispatch"),
+                         "workflow_dispatch")
+
+    def test_mismatched_pairs_are_rejected(self) -> None:
+        cases = (
+            ({"producer_commit": "b" * 40}, "producer commit or ref"),
+            ({"source_ref": "refs/tags/v1.0.0"}, "producer commit or ref"),
+            ({"repository": "example/other"}, "different repositories"),
+            ({"repository_id": 8}, "different repositories"),
+            ({"run_id": 20}, "distinct runs"),
+            ({"workflow": origin.SPLIT_SDK_WORKFLOW}, "compiler and SDK workflows"),
+            ({"workflow": ".github/workflows/toolchain-release.yml"}, "compiler and SDK workflows"),
+        )
+        for overrides, message in cases:
+            with self.subTest(overrides=overrides):
+                compiler, sdk = self.contexts(**overrides)
+                with self.assertRaisesRegex(origin.OriginError, message):
+                    origin.require_split_contexts(compiler, sdk)
+        compiler, sdk = self.contexts()
+        with self.assertRaisesRegex(origin.OriginError, "compiler and SDK workflows"):
+            origin.require_split_contexts(sdk, compiler)
+        with self.assertRaises(origin.OriginError):
+            origin.require_split_contexts({**compiler, "extra": 1}, sdk)
+
+    def test_different_or_unsupported_events_are_rejected(self) -> None:
+        for pair in (("push", "workflow_dispatch"), ("schedule", "schedule")):
+            with self.subTest(pair=pair), self.assertRaisesRegex(origin.OriginError, "provider events"):
+                origin.require_split_events(*pair)
+
+
 class ProviderRunEventTests(unittest.TestCase):
     def test_observes_supported_actual_events_for_branch_and_tag_refs(self) -> None:
         cases = (
@@ -292,6 +336,16 @@ class ProviderRunEventTests(unittest.TestCase):
                 with mock.patch.object(origin, "gh_json", return_value=observed) as mocked_gh:
                     self.assertEqual(origin.observe_run_event(ctx), event)
                 mocked_gh.assert_called_once_with(["api", endpoint])
+
+    def test_reader_can_require_a_successfully_completed_source_attempt(self) -> None:
+        run = provider_run()
+        with mock.patch.object(origin, "gh_json", return_value=dict(run, status="completed", conclusion="success")):
+            self.assertEqual(origin.observe_run_event(context(), require_success=True), run["event"])
+        for status, conclusion in (("in_progress", None), ("completed", "failure"), ("completed", "cancelled")):
+            with self.subTest(status=status, conclusion=conclusion), mock.patch.object(
+                origin, "gh_json", return_value=dict(run, status=status, conclusion=conclusion)
+            ), self.assertRaisesRegex(origin.OriginError, "did not complete successfully"):
+                origin.observe_run_event(context(), require_success=True)
 
     def test_rejects_unsupported_missing_changed_and_malformed_run_fields(self) -> None:
         invalid = (
@@ -789,10 +843,12 @@ class RecordVerifyCallFlowTests(unittest.TestCase):
             pages = [{"total_count": 1, "jobs": [active_job]}]
             provider_artifact = artifact()
             gh_calls = []
+            retry_404_flags = []
 
-            def mocked_gh_json(arguments, purpose="GitHub observation"):
+            def mocked_gh_json(arguments, purpose="GitHub observation", *, retry_404=False):
                 call = (list(arguments), purpose)
                 gh_calls.append(call)
+                retry_404_flags.append(retry_404)
                 run_endpoint = (f"repos/{REPOSITORY}/actions/runs/{RUN_ID}"
                                 f"/attempts/{RUN_ATTEMPT}")
                 if list(arguments) == ["api", run_endpoint]:
@@ -824,13 +880,14 @@ class RecordVerifyCallFlowTests(unittest.TestCase):
                 mocked_oidc.assert_called_once_with(ctx, expected_event="push")
                 self.assertEqual(gh_calls, [
                     (["api", f"repos/{REPOSITORY}/actions/runs/{RUN_ID}/attempts/{RUN_ATTEMPT}"],
-                     "GitHub observation"),
+                     "run attempt lookup"),
                     (["api", "--paginate", "--slurp",
                       f"repos/{REPOSITORY}/actions/runs/{RUN_ID}/attempts/{RUN_ATTEMPT}/jobs?per_page=100"],
-                     "GitHub observation"),
+                     "attempt job list lookup"),
                     (["api", f"repos/{REPOSITORY}/actions/artifacts/{ARTIFACT_ID}"],
-                     "GitHub observation"),
+                     "uploaded artifact lookup"),
                 ])
+                self.assertEqual(retry_404_flags, [True, True, True])
 
                 # An existing record cannot be replaced, and placing it under
                 # the payload root is rejected before any mocked observations.
@@ -942,6 +999,192 @@ class RecordVerifyCallFlowTests(unittest.TestCase):
                 with self.assertRaises(origin.OriginError):
                     self._mocked_verify(fixture)
                 self.assertEqual(len(fixture["_download_calls"]), 1)
+
+
+class GitHubObservationRetryTests(unittest.TestCase):
+    """Only a transient provider failure of a read-only api call is retried."""
+
+    @staticmethod
+    def _completed(returncode: int, stdout: bytes = b"", stderr: bytes = b"") -> subprocess.CompletedProcess:
+        return subprocess.CompletedProcess(["gh"], returncode, stdout=stdout, stderr=stderr)
+
+    def _bad_gateway(self) -> subprocess.CompletedProcess:
+        return self._completed(1, stderr=b"gh: HTTP 502: Server Error (https://api.github.com/x)")
+
+    OWNER_LOOKUPS = ("run attempt lookup", "attempt job list lookup", "uploaded artifact lookup")
+
+    def _exercise_record(self, lookup, *, misses=1, replacement=None, error=None):
+        """Inject HTTP responses at one lookup in a real owner-recording operation."""
+        position = self.OWNER_LOOKUPS.index(lookup)
+        active_job = dict(job(), status="in_progress", conclusion=None)
+        documents = [provider_run(), [{"total_count": 1, "jobs": [active_job]}], artifact()]
+        if replacement is not None:
+            documents[position] = replacement
+        replies = [self._completed(0, origin.canonical(doc)) for doc in documents]
+        missing = self._completed(1, stderr=b"gh: Not Found (HTTP 404)")
+        replies[position:position] = [missing] * misses
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            payload = root / "payload"
+            payload.mkdir()
+            (payload / "tool.bin").write_bytes(b"compiler")
+            output = root / "origin.json"
+            args = lane_args(artifact_sha256=ARTIFACT_DIGEST, payload_dir=payload, output=output)
+            diagnostics = io.StringIO()
+            with mock.patch.object(origin, "owning_check_id", return_value=CHECK_RUN_ID), \
+                    mock.patch.object(origin.subprocess, "run", side_effect=replies) as run, \
+                    mock.patch.object(origin.time, "sleep") as sleep, \
+                    redirect_stdout(io.StringIO()), redirect_stderr(diagnostics):
+                if error is None:
+                    origin.record(args, context())
+                    self.assertEqual(origin.parse_json(output.read_bytes())["artifact"]["id"], ARTIFACT_ID)
+                else:
+                    with self.assertRaisesRegex(origin.OriginError, error):
+                        origin.record(args, context())
+                    self.assertFalse(output.exists())
+            count = min(misses + 1, 5)
+            requests = run.call_args_list[position:position + count]
+            self.assertEqual(requests, [requests[0]] * count)
+            self.assertEqual(sleep.call_args_list, [mock.call(delay) for delay in (5, 15, 45, 90)[:count - 1]])
+            expected_calls = 3 + misses if error is None else position + count
+            self.assertEqual(run.call_count, expected_calls)
+            self.assertIn(lookup + " returned HTTP 404", diagnostics.getvalue())
+
+    def test_owner_records_after_each_kind_of_temporary_404(self):
+        for lookup in self.OWNER_LOOKUPS:
+            with self.subTest(lookup=lookup):
+                self._exercise_record(lookup)
+
+    def test_persistent_owner_404_identifies_the_lookup_and_stops(self):
+        for lookup in self.OWNER_LOOKUPS:
+            with self.subTest(lookup=lookup):
+                self._exercise_record(lookup, misses=5, error=lookup + r" failed after 5 attempts \(HTTP 404\)")
+
+    def test_owner_rejects_substituted_metadata_after_404(self):
+        wrong_job = dict(job(), run_id=RUN_ID + 1, status="in_progress", conclusion=None)
+        cases = (
+            ("run attempt lookup", dict(provider_run(), id=RUN_ID + 1), "run attempt identity differs"),
+            ("run attempt lookup", dict(provider_run(), run_attempt=RUN_ATTEMPT + 1), "run attempt identity differs"),
+            ("attempt job list lookup", [{"total_count": 1, "jobs": [wrong_job]}], "owning job identity differs"),
+            ("uploaded artifact lookup", dict(artifact(), id=ARTIFACT_ID + 1), "artifact ID/name/digest/state differs"),
+            ("uploaded artifact lookup", dict(artifact(), digest="sha256:" + "c" * 64), "artifact ID/name/digest/state differs"),
+        )
+        for lookup, response, error in cases:
+            with self.subTest(lookup=lookup, response=response):
+                self._exercise_record(lookup, replacement=response, error=error)
+
+    def test_a_provider_error_is_retried_with_a_bounded_backoff(self) -> None:
+        results = [self._bad_gateway(), self._bad_gateway(), self._completed(0, b'{"ok":true}')]
+        with mock.patch.object(origin.subprocess, "run", side_effect=results) as run, \
+                mock.patch.object(origin.time, "sleep") as sleep:
+            self.assertEqual(origin.gh_json(["api", "x"]), {"ok": True})
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [5, 15])
+
+    def test_a_connection_failure_and_a_timeout_are_retried(self) -> None:
+        results = [
+            self._completed(1, stderr=b"error connecting to api.github.com"),
+            subprocess.TimeoutExpired(["gh"], 90),
+            self._completed(0, b"[1]"),
+        ]
+        with mock.patch.object(origin.subprocess, "run", side_effect=results), \
+                mock.patch.object(origin.time, "sleep"):
+            self.assertEqual(origin.gh_json(["api", "x"]), [1])
+
+    def test_a_persistent_provider_error_ends_after_exactly_five_attempts(self) -> None:
+        with mock.patch.object(origin.subprocess, "run", return_value=self._bad_gateway()) as run, \
+                mock.patch.object(origin.time, "sleep") as sleep:
+            with self.assertRaisesRegex(origin.OriginError, r"after 5 attempts \(HTTP 502\); no credential fallback"):
+                origin.gh_json(["api", "x"])
+        self.assertEqual(run.call_count, 5)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [5, 15, 45, 90])
+
+    def test_a_persistent_timeout_reports_unavailability(self) -> None:
+        with mock.patch.object(origin.subprocess, "run",
+                               side_effect=subprocess.TimeoutExpired(["gh"], 90)) as run, \
+                mock.patch.object(origin.time, "sleep"):
+            with self.assertRaisesRegex(origin.OriginError, "unavailable"):
+                origin.gh_json(["api", "x"])
+        self.assertEqual(run.call_count, 5)
+
+    def test_a_client_error_is_not_retried_and_names_only_its_status(self) -> None:
+        cases = (
+            (b"gh: HTTP 404: Not Found (https://api.github.com/secret-path)", " (HTTP 404)"),
+            (b"gh: HTTP 403: Resource not accessible by integration", " (HTTP 403)"),
+            (b"", ""),
+        )
+        for stderr, status in cases:
+            with self.subTest(stderr=stderr):
+                failed = self._completed(1, stderr=stderr)
+                with mock.patch.object(origin.subprocess, "run", return_value=failed) as run, \
+                        mock.patch.object(origin.time, "sleep") as sleep:
+                    with self.assertRaises(origin.OriginError) as raised:
+                        origin.gh_json(["api", "x"])
+                self.assertEqual(
+                    str(raised.exception),
+                    f"GitHub observation failed{status}; no retry or credential fallback")
+                self.assertNotIn("secret-path", str(raised.exception))
+                self.assertNotIn("Not Found", str(raised.exception))
+                self.assertEqual(run.call_count, 1)
+                sleep.assert_not_called()
+
+    def test_a_rate_limit_is_retried(self) -> None:
+        for stderr in (b"gh: HTTP 429: Too Many Requests",
+                       b"gh: API rate limit exceeded for installation ID 1 (HTTP 403)",
+                       b"gh: You have exceeded a secondary rate limit. (HTTP 403)"):
+            with self.subTest(stderr=stderr):
+                results = [self._completed(1, stderr=stderr), self._completed(0, b"{}")]
+                with mock.patch.object(origin.subprocess, "run", side_effect=results) as run, \
+                        mock.patch.object(origin.time, "sleep") as sleep:
+                    self.assertEqual(origin.gh_json(["api", "x"]), {})
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual([call.args[0] for call in sleep.call_args_list], [5])
+
+    def test_a_persistent_rate_limit_names_its_status(self) -> None:
+        limited = self._completed(1, stderr=b"gh: HTTP 429: Too Many Requests")
+        with mock.patch.object(origin.subprocess, "run", return_value=limited) as run, \
+                mock.patch.object(origin.time, "sleep"):
+            with self.assertRaises(origin.OriginError) as raised:
+                origin.gh_json(["api", "x"])
+        self.assertEqual(str(raised.exception),
+                         "GitHub observation failed after 5 attempts (HTTP 429); no credential fallback")
+        self.assertEqual(run.call_count, 5)
+
+    def test_a_signature_check_is_never_retried(self) -> None:
+        # gh attestation verify exits non-zero for a rejected signature. Even a
+        # transient looking message must not repeat the check.
+        failed = self._completed(1, stderr=b"HTTP 502")
+        with mock.patch.object(origin.subprocess, "run", return_value=failed) as run, \
+                mock.patch.object(origin.time, "sleep") as sleep:
+            with self.assertRaisesRegex(
+                    origin.OriginError,
+                    "^origin signature authentication failed; no retry or credential fallback$"):
+                origin.gh_json(["attestation", "verify", "x"], "origin signature authentication",
+                               retry_404=True)
+        self.assertEqual(run.call_count, 1)
+        sleep.assert_not_called()
+        self.assertEqual(run.call_args.kwargs["stderr"], subprocess.DEVNULL)
+
+    def test_a_body_that_does_not_parse_is_not_retried(self) -> None:
+        for body in (b"<!DOCTYPE html>", b'{"a":1,"a":2}'):
+            with self.subTest(body=body):
+                with mock.patch.object(origin.subprocess, "run",
+                                       return_value=self._completed(0, body)) as run, \
+                        mock.patch.object(origin.time, "sleep") as sleep:
+                    with self.assertRaises(origin.OriginError):
+                        origin.gh_json(["api", "x"])
+                self.assertEqual(run.call_count, 1)
+                sleep.assert_not_called()
+
+    def test_every_attempt_is_the_same_request_with_the_same_environment(self) -> None:
+        results = [self._bad_gateway(), self._completed(0, b"{}")]
+        with mock.patch.object(origin.subprocess, "run", side_effect=results) as run, \
+                mock.patch.object(origin.time, "sleep"):
+            origin.gh_json(["api", "repos/o/r/actions/runs/1"])
+        first, second = run.call_args_list
+        self.assertEqual(first.args, second.args)
+        self.assertEqual(first.kwargs, second.kwargs)
+        self.assertNotIn("env", first.kwargs)
 
 
 if __name__ == "__main__":

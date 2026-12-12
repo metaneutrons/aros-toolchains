@@ -102,6 +102,41 @@ def validate_context(value: object) -> dict:
     return ctx
 
 
+# Split qualification (docs/plans/split-compiler-sdk-qualification.md): the
+# compiler run and the SDK run are two workflow files on one producer commit.
+SPLIT_COMPILER_WORKFLOW = ".github/workflows/toolchain-compilers-v2.yml"
+SPLIT_SDK_WORKFLOW = ".github/workflows/toolchain-sdk-v2.yml"
+
+
+def require_split_contexts(compiler: object, sdk: object) -> tuple[dict, dict]:
+    """Admit a compiler-run context for consumption by an SDK-run context.
+
+    Both runs must belong to one repository, execute one producer commit at one
+    ref (binding policy (a)) and be distinct runs of the two fixed workflows.
+    This compares identities only; each run's provider event and every owner
+    attestation are still observed and verified separately.
+    """
+    compiler, sdk = validate_context(compiler), validate_context(sdk)
+    require(compiler["workflow"] == SPLIT_COMPILER_WORKFLOW
+            and sdk["workflow"] == SPLIT_SDK_WORKFLOW,
+            "split qualification contexts must name the compiler and SDK workflows")
+    require(compiler["repository"] == sdk["repository"]
+            and compiler["repository_id"] == sdk["repository_id"],
+            "split qualification contexts belong to different repositories")
+    require(compiler["producer_commit"] == sdk["producer_commit"]
+            and compiler["source_ref"] == sdk["source_ref"],
+            "split qualification contexts differ in producer commit or ref")
+    require(compiler["run_id"] != sdk["run_id"],
+            "split qualification contexts must be distinct runs")
+    return compiler, sdk
+
+
+def require_split_events(compiler_event: str, sdk_event: str) -> str:
+    require(compiler_event in SUPPORTED_EVENTS and compiler_event == sdk_event,
+            "split qualification runs have different provider events")
+    return compiler_event
+
+
 def context_from_environment(workflow: str) -> dict:
     return validate_context({
         "repository": os.environ.get("GITHUB_REPOSITORY", ""),
@@ -208,21 +243,75 @@ def owning_check_id(context: dict, *, expected_event: str) -> int:
         raise OriginError("authenticated runner OIDC acquisition failed") from None
 
 
-def gh_json(arguments: list[str], purpose: str = "GitHub observation") -> object:
-    try:
-        result = subprocess.run(["gh", *arguments], stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, timeout=90, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        raise OriginError("GitHub observation is unavailable") from None
-    require(result.returncode == 0, f"{purpose} failed; no retry or credential fallback")
-    return parse_json(result.stdout)
+GH_ATTEMPTS = 5
+# Seconds to wait before the second, third, fourth and fifth attempt.
+GH_BACKOFF_SECONDS = (5, 15, 45, 90)
+# Transient failures common to read-only API observations. The owning job
+# handles a just-created resource returning 404 separately below.
+GH_TRANSIENT = re.compile(
+    rb"HTTP 5\d\d|error connecting|i/o timeout|connection reset|connection refused|"
+    rb"TLS handshake timeout|unexpected EOF|no such host|temporary failure|"
+    # A primary or secondary rate limit is provider throttling, not a
+    # rejection: GitHub answers it with HTTP 429 or with HTTP 403 and a
+    # rate-limit message. A 403 without that message is still final.
+    rb"HTTP 429|rate limit", re.IGNORECASE)
+# Only the three-digit HTTP status of a failed call is reported. The message,
+# request URL and response body never leave this module.
+GH_STATUS = re.compile(rb"\bHTTP (\d{3})\b")
 
 
-def observe_run_event(context: dict) -> str:
+def gh_json(arguments: list[str], purpose: str = "GitHub observation", *, retry_404: bool = False) -> object:
+    """Read provider JSON. Only the owner recorder opts into retrying a 404.
+
+    The run, its job list and the just-finalized upload can take time to become
+    visible. Repeat the same lookup with the existing bounded backoff. All
+    identity, digest and signature checks still apply to the resulting bytes.
+    """
+    retryable = bool(arguments) and arguments[0] == "api"
+    attempts = GH_ATTEMPTS if retryable else 1
+    unavailable = False
+    status = ""
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(GH_BACKOFF_SECONDS[attempt - 1])
+        try:
+            result = subprocess.run(["gh", *arguments], stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE if retryable else subprocess.DEVNULL,
+                                    timeout=90, check=False)
+        except subprocess.TimeoutExpired:
+            unavailable = True
+            continue
+        except OSError:
+            raise OriginError(f"{purpose} is unavailable") from None
+        if result.returncode == 0:
+            return parse_json(result.stdout)
+        unavailable = False
+        stderr = result.stderr or b""
+        match = GH_STATUS.search(stderr) if retryable else None
+        status = f" (HTTP {match[1].decode()})" if match else ""
+        if match and match[1] == b"404":
+            if not retry_404:
+                break
+            if attempt + 1 < attempts:
+                print(f"{purpose} returned HTTP 404. Retrying in {GH_BACKOFF_SECONDS[attempt]}s.",
+                      file=sys.stderr)
+        elif not (retryable and GH_TRANSIENT.search(stderr)):
+            break
+    else:
+        raise OriginError(
+            f"{purpose} is unavailable" if unavailable
+            else f"{purpose} failed after {attempts} attempts{status}; no credential fallback")
+    if unavailable:
+        raise OriginError(f"{purpose} is unavailable")
+    raise OriginError(f"{purpose} failed{status}; no retry or credential fallback")
+
+
+def observe_run_event(context: dict, *, require_success: bool = False, retry_404: bool = False) -> str:
     """Bind context to the exact Actions run attempt and return its actual event."""
     selected = validate_context(context)
-    run = gh_json(["api", f'repos/{selected["repository"]}/actions/runs/{selected["run_id"]}'
-                   f'/attempts/{selected["run_attempt"]}'])
+    query = ["api", f'repos/{selected["repository"]}/actions/runs/{selected["run_id"]}'
+             f'/attempts/{selected["run_attempt"]}']
+    run = gh_json(query, "run attempt lookup", retry_404=True) if retry_404 else gh_json(query)
     require(isinstance(run, dict), "provider run attempt is not an object")
     require(type(run.get("id")) is int and run["id"] == selected["run_id"]
             and type(run.get("run_attempt")) is int
@@ -247,16 +336,19 @@ def observe_run_event(context: dict) -> str:
             and type(head_repository.get("full_name")) is str
             and head_repository["full_name"] == selected["repository"],
             "provider run repository differs")
+    if require_success:
+        require(run.get("status") == "completed" and run.get("conclusion") == "success",
+                "selected run attempt did not complete successfully")
     event = run.get("event")
     require(type(event) is str and event in SUPPORTED_EVENTS,
             "provider run event is unsupported")
     return event
 
 
-def jobs_for(context: dict) -> list:
-    return gh_json(["api", "--paginate", "--slurp",
-                    f'repos/{context["repository"]}/actions/runs/{context["run_id"]}'
-                    f'/attempts/{context["run_attempt"]}/jobs?per_page=100'])
+def jobs_for(context: dict, *, retry_404: bool = False) -> list:
+    query = ["api", "--paginate", "--slurp", f'repos/{context["repository"]}/actions/runs/{context["run_id"]}'
+             f'/attempts/{context["run_attempt"]}/jobs?per_page=100']
+    return gh_json(query, "attempt job list lookup", retry_404=True) if retry_404 else gh_json(query)
 
 
 def complete_jobs(pages: list) -> list:
@@ -457,10 +549,11 @@ def record(args: argparse.Namespace, context: dict) -> None:
     require(not output.is_relative_to(args.payload_dir), "origin must stay outside the payload")
     selected = selection(args)
     files = measure_files(args.payload_dir)
-    event = observe_run_event(context)
+    event = observe_run_event(context, retry_404=True)
     check_id = owning_check_id(context, expected_event=event)
-    job = select_job(jobs_for(context), context, check_id, args.job_name, "in_progress")
-    artifact = gh_json(["api", f'repos/{context["repository"]}/actions/artifacts/{args.artifact_id}'])
+    job = select_job(jobs_for(context, retry_404=True), context, check_id, args.job_name, "in_progress")
+    artifact = gh_json(["api", f'repos/{context["repository"]}/actions/artifacts/{args.artifact_id}'],
+                       "uploaded artifact lookup", retry_404=True)
     metadata = select_artifact(artifact, context, args.artifact_id, args.artifact_name, args.artifact_sha256)
     require(files == measure_files(args.payload_dir), "payload changed before origin recording")
     origin = {"schema": SCHEMA, "context": context, "selection": selected,
@@ -469,6 +562,24 @@ def record(args: argparse.Namespace, context: dict) -> None:
     with output.open("xb") as handle:
         handle.write(canonical(origin))
     print("Recorded unsigned owning-job observation; signature and independent verification remain required.")
+
+
+def verify_signed_subject(subject: Path, sha256: str, bundle: Path, context: dict) -> None:
+    """Bind one local subject to GitHub's signer, source and exact run attempt."""
+    verified = gh_json([
+        "attestation", "verify", str(subject), "--bundle", str(bundle),
+        "--repo", context["repository"], "--signer-workflow", f'{context["repository"]}/{context["workflow"]}',
+        "--signer-digest", context["producer_commit"],
+        "--source-digest", context["producer_commit"], "--source-ref", context["source_ref"],
+        "--deny-self-hosted-runners", "--format", "json",
+    ], "origin signature authentication")
+    invocation = f'https://github.com/{context["repository"]}/actions/runs/{context["run_id"]}/attempts/{context["run_attempt"]}'
+    require(isinstance(verified, list) and len(verified) == 1, "origin must have one verified signature result")
+    result = verified[0]["verificationResult"]
+    require(result["signature"]["certificate"]["runInvocationURI"] == invocation,
+            "origin certificate differs from the exact run attempt")
+    require(result["statement"]["subject"] == [{"name": subject.name, "digest": {"sha256": sha256}}],
+            "origin attestation subject differs from the exact record bytes")
 
 
 def verify(args: argparse.Namespace, context: dict, *, expected_job: dict | None = None,
@@ -494,20 +605,7 @@ def verify(args: argparse.Namespace, context: dict, *, expected_job: dict | None
         require(type(identity) is int and positive(identity) == identity, "signed identity is not an integer")
     require(job["name"] == args.job_name and artifact["id"] == args.artifact_id
             and artifact["name"] == args.artifact_name, "signed job/artifact selection differs")
-    verified = gh_json([
-        "attestation", "verify", str(args.origin), "--bundle", str(args.bundle),
-        "--repo", context["repository"], "--signer-workflow", f'{context["repository"]}/{context["workflow"]}',
-        "--signer-digest", context["producer_commit"],
-        "--source-digest", context["producer_commit"], "--source-ref", context["source_ref"],
-        "--deny-self-hosted-runners", "--format", "json",
-    ], "origin signature authentication")
-    invocation = f'https://github.com/{context["repository"]}/actions/runs/{context["run_id"]}/attempts/{context["run_attempt"]}'
-    require(isinstance(verified, list) and len(verified) == 1, "origin must have one verified signature result")
-    result = verified[0]["verificationResult"]
-    require(result["signature"]["certificate"]["runInvocationURI"] == invocation,
-            "origin certificate differs from the exact run attempt")
-    require(result["statement"]["subject"] == [{"name": args.origin.name, "digest": {"sha256": measured["sha256"]}}],
-            "origin attestation subject differs from the exact record bytes")
+    verify_signed_subject(args.origin, measured["sha256"], args.bundle, context)
     require(select_job(jobs_for(context), context, positive(job["check_run_id"]), args.job_name, "completed") == job,
             "completed owning job differs from signed origin")
     observed = gh_json(["api", f'repos/{context["repository"]}/actions/artifacts/{args.artifact_id}'])

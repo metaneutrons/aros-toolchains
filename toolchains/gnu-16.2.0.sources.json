@@ -61,24 +61,6 @@
       "size": 531992
     },
     {
-      "component": "zstd",
-      "version": "1.5.7",
-      "purpose": "target-build-dependency",
-      "filename": "zstd-1.5.7.tar.gz",
-      "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
-      "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
-      "size": 2434947
-    },
-    {
-      "component": "unicode-ucd",
-      "version": "16.0.0",
-      "purpose": "target-build-dependency",
-      "filename": "UCD.zip",
-      "url": "https://www.unicode.org/Public/16.0.0/ucd/UCD.zip",
-      "sha256": "c86dd81f2b14a43b0cc064aa5f89aa7241386801e35c59c7984e579832634eb2",
-      "size": 9020779
-    },
-    {
       "component": "codesets",
       "version": "6.22",
       "purpose": "target-build-dependency",
@@ -87,6 +69,168 @@
       "url": "https://github.com/jens-maus/libcodesets/archive/refs/tags/6.22.tar.gz",
       "sha256": "c4b11066b9c51c5670f69122efbdb1c58ddd69c4dbe1dcd480aac74577250cc1",
       "size": 206125
+    },
+    {
+      "component": "acpica",
+      "version": "20260930",
+      "purpose": "target-build-dependency",
+      "patch": "arch/all-native/acpica/acpica-unix-20260930-aros.diff",
+      "filename": "acpica-unix-20260930.tar.gz",
+      "url": "https://github.com/acpica/acpica/releases/download/20260930/acpica-unix-20260930.tar.gz",
+      "sha256": "aa18901b92e30749be0edc3081c8d550c61fce4fa37546fc6a65d367a4ae71a5",
+      "size": 1533616
+    },
+    {
+      "component": "boost",
+      "version": "1.92.0",
+      "purpose": "target-build-dependency",
+      "patch": "compiler/boost/boost_1_92_0-aros.diff",
+      "filename": "boost_1_92_0.tar.gz",
+      "url": "https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz",
+      "sha256": "c4a3b310ddd2472416e091067166b0713be97c63f38c212c484ada022fd296ce",
+      "size": 235384471
+    },
+    {
+      "component": "bzip2",
+      "version": "1.0.8",
+      "purpose": "target-build-dependency",
+      "patch": "external/bz2/bzip2-1.0.8-aros.diff",
+      "filename": "bzip2-1.0.8.tar.gz",
+      "url": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+      "sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+      "size": 810029
+    },
+    {
+      "component": "freetype",
+      "version": "2.15.0",
+      "purpose": "target-build-dependency",
+      "patch": "workbench/libs/freetype2/freetype-2.15.0-aros.diff",
+      "filename": "freetype-2.15.0.tar.xz",
+      "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz",
+      "sha256": "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5",
+      "size": 2716928
+    },
+    {
+      "component": "jpeg",
+      "version": "9f",
+      "purpose": "target-build-dependency",
+      "patch": "workbench/libs/jpeg/jpegsrc.v9f-aros.diff",
+      "filename": "jpegsrc.v9f.tar.gz",
+      "url": "https://ijg.org/files/jpegsrc.v9f.tar.gz",
+      "sha256": "04705c110cb2469caa79fb71fba3d7bf834914706e9641a4589485c1f832565b",
+      "size": 1081470
+    },
+    {
+      "component": "libpng",
+      "version": "1.6.59",
+      "purpose": "target-build-dependency",
+      "filename": "libpng-1.6.59.tar.gz",
+      "url": "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.59/libpng-1.6.59.tar.gz",
+      "sha256": "86a3e4b501f7f50e392c4e456ea158893e9a595b1c63eb88c7bb9f6cf8772dad",
+      "size": 1589315
+    },
+    {
+      "component": "libssh",
+      "version": "0.12.2",
+      "purpose": "target-build-dependency",
+      "filename": "libssh-0.12.2.tar.xz",
+      "url": "https://www.libssh.org/files/0.12/libssh-0.12.2.tar.xz",
+      "sha256": "49560f677d96e3706a904ac2de1116e25f3680937d51e5c92198fcba4a1c1e9f",
+      "size": 759680
+    },
+    {
+      "component": "libtiff",
+      "version": "4.7.2",
+      "purpose": "target-build-dependency",
+      "filename": "tiff-4.7.2.tar.xz",
+      "url": "https://download.osgeo.org/libtiff/tiff-4.7.2.tar.xz",
+      "sha256": "4996f0c4f93094719b1ca5c6279b20e588773ba8a247533e486416fb662ddb88",
+      "size": 2409652
+    },
+    {
+      "component": "mbedtls",
+      "version": "3.6.7",
+      "purpose": "target-build-dependency",
+      "filename": "mbedtls-3.6.7.tar.bz2",
+      "url": "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2",
+      "sha256": "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6",
+      "size": 5473689
+    },
+    {
+      "component": "mesa",
+      "version": "26.3.0",
+      "purpose": "target-build-dependency",
+      "patch": "workbench/libs/mesa/mesa-26.3.0-aros.diff",
+      "filename": "mesa-26.3.0.tar.xz",
+      "url": "https://archive.mesa3d.org/mesa-26.3.0.tar.xz",
+      "sha256": "91d729aa68bb89e4ec857841300bbe922bcb3e52b1f97566ca83930d3b28343a",
+      "size": 91611588
+    },
+    {
+      "component": "expat",
+      "version": "2.10.0",
+      "purpose": "target-build-dependency",
+      "filename": "expat-2.10.0.tar.bz2",
+      "url": "https://github.com/libexpat/libexpat/releases/download/R_2_10_0/expat-2.10.0.tar.bz2",
+      "sha256": "44e0139015f1c9908d0876b5516235136f16b14932d8f6634a16737a12742f53",
+      "size": 695706
+    },
+    {
+      "component": "glu",
+      "version": "9.0.3",
+      "purpose": "target-build-dependency",
+      "patch": "workbench/libs/glu/glu-9.0.3-aros.diff",
+      "filename": "glu-9.0.3.tar.xz",
+      "url": "https://archive.mesa3d.org/glu/glu-9.0.3.tar.xz",
+      "sha256": "bd43fe12f374b1192eb15fe20e45ff456b9bc26ab57f0eee919f96ca0f8a330f",
+      "size": 218968
+    },
+    {
+      "component": "utf8proc",
+      "version": "2.12.0",
+      "purpose": "target-build-dependency",
+      "filename": "v2.12.0.tar.gz",
+      "url": "https://github.com/JuliaStrings/utf8proc/archive/refs/tags/v2.12.0.tar.gz",
+      "sha256": "f564011d38b2888d583d510b08e69ffa15aa117155db1b9b49ef1dfe1fa25111",
+      "size": 207976
+    },
+    {
+      "component": "zstd-workbench",
+      "version": "1.6.0",
+      "purpose": "target-build-dependency",
+      "filename": "zstd-1.6.0.tar.gz",
+      "url": "https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz",
+      "sha256": "2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8",
+      "size": 2564432
+    },
+    {
+      "component": "xz",
+      "version": "5.8.4",
+      "purpose": "target-build-dependency",
+      "patch": "workbench/libs/lzma/xz-5.8.4-aros.diff",
+      "filename": "xz-5.8.4.tar.gz",
+      "url": "https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz",
+      "sha256": "0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9",
+      "size": 2799797
+    },
+    {
+      "component": "zlib",
+      "version": "1.3.1-chromium-63d7e16",
+      "purpose": "target-build-dependency",
+      "patch": "workbench/libs/z/zlib-aros.diff",
+      "filename": "zlib.tar.gz",
+      "url": "https://github.com/aros-development-team/external-sources/raw/d4b2569b8374ce07aec4498dcf279b79e395225c/zlib.tar.gz",
+      "sha256": "9298ad1c8498a60cd10f97b5724955fcac4f0343ecdc1ec80ceecfe43cd92cc5",
+      "size": 623873
+    },
+    {
+      "component": "zstd",
+      "version": "1.5.7",
+      "purpose": "target-build-dependency",
+      "filename": "zstd-1.5.7.tar.gz",
+      "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+      "size": 2434947
     }
   ],
   "host_python_packages": [
