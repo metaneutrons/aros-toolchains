@@ -33,6 +33,15 @@ class SdkQualificationWorkflowTests(unittest.TestCase):
         self.assertNotIn("uses: ./.github/actions/build-native-lane-v2", self.text)
         contracts.check_pinned(self.text)
 
+    def test_compiler_only_selection_fails_before_verifying_a_manifest(self):
+        guard = self.manifest.index('Check that the selected commit enables SDK products')
+        verifier = self.manifest.index('Verify the selected compiler attempt and its signed manifest')
+        self.assertLess(guard, verifier)
+        step = self.manifest[guard:verifier]
+        self.assertIn('.sdks | type == "array" and length > 0', step)
+        self.assertIn('toolchains/compiler-sdk-ci-selection-v2.json', step)
+        self.assertIn('exit 1', step)
+
     def test_source_is_verified_before_inputs_and_sdk_fanout(self):
         self.assertIn("id-token: write", self.manifest)
         self.assertIn("scripts/toolchain/read-compiler-run-manifest-v2.py", self.manifest)
