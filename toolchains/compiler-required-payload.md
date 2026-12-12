@@ -31,6 +31,13 @@ candidate assembler. Neither selection grants package or release admission.
   `cc1`, `cc1plus`, builtin headers, public/generated C++ headers, `libgcc.a`,
   `libstdc++.a` and `libsupc++.a`. The selected AROS RISC-V configuration does
   not enable the ELF multilib fragment; no multilib suffix is selected.
+- ARM Raspberry Pi: the AROS configure profile passes `-marm -mlittle-endian
+  -march=armv7-a+fp -mfpu=neon-vfpv4 -mfloat-abi=hard`. GCC 16.2.0 selects
+  `arm/el/v7-a+fp/vfpv3-d16/hard` for these options. The driver defaults to
+  ARMv4T softfp when the profile options are absent. The manifest must include
+  the three runtime archives and generated C++ configuration header for
+  both the default and selected hard-float multilibs. Native links still
+  verify the selected archives and ABI.
 - `specs` is explicitly removed by GCC installation; AROS disables `collect2`.
   `libgcc_eh.a` is a shared-runtime conditional output, not an unconditional
   requirement of the declared `libgcc`/`libstdcxx`/`libsupcxx` capability set.

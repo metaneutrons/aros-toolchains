@@ -72,6 +72,15 @@ def check_gnu_products(triple, paths):
         f"lib/gcc/{triple}/16.2.0/include/c++/vector",
         f"lib/gcc/{triple}/16.2.0/include/c++/{triple}/bits/c++config.h",
     }
+    if triple == "arm-aros":
+        multilib = "arm/el/v7-a+fp/vfpv3-d16/hard"
+        runtime_base = f"lib/gcc/{triple}/16.2.0/{multilib}"
+        required_gnu.add(
+            f"lib/gcc/{triple}/16.2.0/include/c++/{triple}/{multilib}/bits/c++config.h"
+        )
+        required_gnu.update(
+            f"{runtime_base}/{name}" for name in ("libgcc.a", "libstdc++.a", "libsupc++.a")
+        )
     if not required_gnu <= gnu:
         raise ValueError("GNU executable/header/runtime policy is incomplete")
     if any(path.endswith(("/specs", "/collect2", "/libgcc_eh.a")) for path in gnu):
@@ -107,7 +116,8 @@ class CommittedPolicyTests(unittest.TestCase):
         gnu_profiles = self.policy["groups"][0]["profiles"]
         for name, paths in gnu_profiles.items():
             for path in paths:
-                if "libgcc.a" in path or "cc1plus" in path or "c++config.h" in path:
+                if path.endswith(("/libgcc.a", "/libstdc++.a", "/libsupc++.a",
+                                  "/cc1plus", "/c++config.h")):
                     altered = copy.deepcopy(self.policy)
                     altered["groups"][0]["profiles"][name].remove(path)
                     with self.subTest(profile=name, path=path), self.assertRaisesRegex(ValueError, "GNU.*incomplete"):
