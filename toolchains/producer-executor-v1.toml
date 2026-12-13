@@ -11,4 +11,4 @@ source_lock_sha256 = "b22b4556db27684a2f8f2a2e6393aef0beff0b66e3c8e08d96708067b5
 profiles = "toolchains/profiles-sdk-gnu-v2.json"
 profiles_sha256 = "3827c483098710fd748c1cbb3207e5677fd923994f35c2ad3ddac6276f7b7db5"
 source_overlay = "toolchains/source-overlays/upstream.overlay.json"
-source_overlay_sha256 = "aa19b9f5d2490898b6c849d9b73c5d71908e4f3dc53aad1b02a89e3a2399aa50"
+source_overlay_sha256 = "afad750f1b4e7937443e2e50ddbc3a4ed5016aad59164c35cd2c326c2260f0ba"
