@@ -186,15 +186,6 @@
       "size": 218968
     },
     {
-      "component": "softfloat",
-      "version": "3e",
-      "purpose": "target-build-dependency",
-      "filename": "SoftFloat-3e.zip",
-      "url": "https://www.jhauser.us/arithmetic/SoftFloat-3e.zip",
-      "sha256": "21130ce885d35c1fe73fc1e1bf2244178167e05c6747cad5f450cc991714c746",
-      "size": 729637
-    },
-    {
       "component": "utf8proc",
       "version": "2.12.0",
       "purpose": "target-build-dependency",

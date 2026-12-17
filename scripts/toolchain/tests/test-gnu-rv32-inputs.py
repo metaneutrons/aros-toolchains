@@ -15,7 +15,7 @@ PROFILE_PATH = REPOSITORY_ROOT / "toolchains/profiles-gnu-rv32-v2.json"
 SOURCE_LOCK_PATH = REPOSITORY_ROOT / "toolchains/gnu-16.2.0.sources.json"
 COMPATIBILITY_PORTS_LOCK_PATH = REPOSITORY_ROOT / "toolchains/compatibility-ports-gnu-rv32-v3.json"
 EXPECTED_PROFILE_SHA256 = "9d6b7db6d1bdb16c9d37dfa5a7ddc94ec0ee594afc1bda53c2a466a5e6f6f416"
-EXPECTED_SOURCE_LOCK_SHA256 = "b22b4556db27684a2f8f2a2e6393aef0beff0b66e3c8e08d96708067b516dc37"
+EXPECTED_SOURCE_LOCK_SHA256 = "d514ea77a10c6d8e2e8cfcf3aa337cab9fcd3e42d7073661d2353b9f10bfdb4d"
 EXPECTED_COMPATIBILITY_PORTS_LOCK_SHA256 = "677374d2c5e85aee222c577d5e0feb988833bf9db4425ec69f2456f15dd240e4"
 
 MEASURED_UCD_INPUT = {
@@ -65,7 +65,6 @@ SOURCE_VERSIONS = {
     "mesa": "26.3.0",
     "expat": "2.10.0",
     "glu": "9.0.3",
-    "softfloat": "3e",
     "utf8proc": "2.12.0",
     "zstd-workbench": "1.6.0",
     "xz": "5.8.4",
@@ -92,7 +91,6 @@ SOURCE_PATCHES = {
     "mesa": "workbench/libs/mesa/mesa-26.3.0-aros.diff",
     "expat": None,
     "glu": "workbench/libs/glu/glu-9.0.3-aros.diff",
-    "softfloat": None,
     "utf8proc": None,
     "zstd-workbench": None,
     "xz": "workbench/libs/lzma/xz-5.8.4-aros.diff",
@@ -328,6 +326,14 @@ def main() -> None:
 
     source_lock, source_lock_raw = load_document(SOURCE_LOCK_PATH)
     require_source_lock_scope(source_lock)
+    arm, arm_raw = load_document(REPOSITORY_ROOT / "toolchains/gnu-arm-16.2.0.sources.json")
+    require_digest(arm_raw, "b22b4556db27684a2f8f2a2e6393aef0beff0b66e3c8e08d96708067b516dc37", "GNU ARM source lock")
+    arm_only = [item for item in arm["sources"] if item["component"] == "softfloat"]
+    require(len(arm_only) == 1 and arm_only[0]["version"] == "3e",
+            "ARM32 requires exactly one SoftFloat 3e input")
+    shared = [item for item in arm["sources"] if item not in arm_only]
+    require(dict(arm, sources=shared) == source_lock,
+            "GNU locks must have identical shared sources and host packages")
     require_digest(source_lock_raw, EXPECTED_SOURCE_LOCK_SHA256, "GNU source lock")
 
     compatibility_ports_lock, compatibility_ports_lock_raw = load_document(

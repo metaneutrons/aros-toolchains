@@ -5,6 +5,7 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -36,8 +37,27 @@ class PreparationPolicyTests(unittest.TestCase):
 
     def test_committed_selection_is_structurally_valid(self):
         selected = MODULE.validate_selection(self.committed())
-        self.assertEqual([group["id"] for group in selected["groups"]], ["gnu"])
+        self.assertEqual([group["id"] for group in selected["groups"]], ["gnu", "gnu-arm"])
         self.assertEqual(selected["sdks"], [])
+
+    def test_gnu_profile_source_closures_match_native_executor(self):
+        executor = tomllib.loads((ROOT / "toolchains/producer-executor-v1.toml").read_text())
+        groups = {item["id"]: item for item in executor["groups"]}
+        expected = {"gnu": {"pc-x86_64", "rpi-aarch64", "rv32-esp32p4"},
+                    "gnu-arm": {"arm-raspi"}}
+        self.assertEqual(set(groups), set(expected))
+        for selection in self.committed()["groups"]:
+            name = selection["id"]
+            group = groups[name]
+            for field in ("source_lock", "profiles"):
+                self.assertEqual(group[field], selection[field])
+            profiles = json.loads((ROOT / group["profiles"]).read_bytes())["profiles"]
+            self.assertCountEqual([row["name"] for row in profiles], expected[name])
+            sources = json.loads((ROOT / group["source_lock"]).read_bytes())["sources"]
+            needs_softfloat = name == "gnu-arm"
+            self.assertEqual(any(row["component"] == "softfloat" for row in sources),
+                             needs_softfloat)
+            self.assertEqual("source_overlay" in group, needs_softfloat)
 
     def test_fixture_selection_with_one_sdk_is_structurally_valid(self):
         selected = MODULE.validate_selection(self.selection())

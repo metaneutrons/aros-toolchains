@@ -21,23 +21,6 @@
       ]
     },
     {
-      "name": "arm-raspi",
-      "configure_target": "raspi-armhf",
-      "upstream_output_target": "raspi-arm",
-      "target_triple": "arm-aros",
-      "cpu": "arm",
-      "platform": "raspi",
-      "float_abi": "hard",
-      "capabilities": [
-        "c",
-        "cxx",
-        "libgcc",
-        "libstdcxx",
-        "libsupcxx",
-        "standalone-collector"
-      ]
-    },
-    {
       "name": "rpi-aarch64",
       "configure_target": "raspi-aarch64",
       "upstream_output_target": "raspi-aarch64",

@@ -102,8 +102,10 @@ when present. Only those two explicit files are selected; each is bounded to
 SDK command remains failed. These logs explain subordinate compiler/linker
 errors; they are not execution receipts or release evidence.
 
-The `gnu` group selects `pc-x86_64`, `rpi-aarch64`, `arm-raspi`
-and `rv32-esp32p4` on each supported host. Every compiler lane is built
+The `gnu` group selects `pc-x86_64`, `rpi-aarch64` and `rv32-esp32p4`.
+The `gnu-arm` group selects `arm-raspi` on the same hosts. Its AEABI library
+requires SoftFloat 3e. Only this group binds the additional source and the
+source-cache overlay. Each lane must consume its complete source lock. Every compiler lane is built
 twice for A/B comparison. The selection has no SDK candidates. The scheduler does not hardcode those counts. With no SDK lanes,
 the `v2-sdk` job is skipped instead of starting an empty matrix.
 

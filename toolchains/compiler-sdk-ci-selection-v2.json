@@ -8,6 +8,12 @@
       "source_lock": "toolchains/gnu-16.2.0.sources.json",
       "profiles": "toolchains/profiles-sdk-gnu-v2.json",
       "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
+    },
+    {
+      "id": "gnu-arm",
+      "source_lock": "toolchains/gnu-arm-16.2.0.sources.json",
+      "profiles": "toolchains/profiles-sdk-gnu-arm-v2.json",
+      "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
     }
   ],
   "sdks": []

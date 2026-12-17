@@ -32,11 +32,12 @@ def check_contract(policy):
             raw = (ROOT / selected[field]).read_bytes()
             if group[field + "_sha256"] != hashlib.sha256(raw).hexdigest():
                 raise ValueError("required-payload document binding is stale")
-        profiles = json.loads((ROOT / selected["profiles"]).read_bytes())["profiles"]
+        matrix = json.loads((ROOT / selected["profiles"]).read_bytes())
+        profiles = matrix["profiles"]
         if set(group["profiles"]) != {profile["name"] for profile in profiles}:
             raise ValueError("required-payload profile closure differs")
 
-        if selected["id"] == "gnu":
+        if matrix["family"] == "gnu":
             for profile in profiles:
                 check_gnu_products(profile["target_triple"], group["profiles"][profile["name"]])
 
@@ -113,15 +114,17 @@ class CommittedPolicyTests(unittest.TestCase):
         check_contract(self.policy)
 
     def test_missing_gnu_runtime_header_or_internal_compiler_is_rejected(self):
-        gnu_profiles = self.policy["groups"][0]["profiles"]
-        for name, paths in gnu_profiles.items():
-            for path in paths:
-                if path.endswith(("/libgcc.a", "/libstdc++.a", "/libsupc++.a",
-                                  "/cc1plus", "/c++config.h")):
-                    altered = copy.deepcopy(self.policy)
-                    altered["groups"][0]["profiles"][name].remove(path)
-                    with self.subTest(profile=name, path=path), self.assertRaisesRegex(ValueError, "GNU.*incomplete"):
-                        check_contract(altered)
+        for index, group in enumerate(self.policy["groups"]):
+            if group["group_id"] == "llvm":
+                continue
+            for name, paths in group["profiles"].items():
+                for path in paths:
+                    if path.endswith(("/libgcc.a", "/libstdc++.a", "/libsupc++.a",
+                                      "/cc1plus", "/c++config.h")):
+                        altered = copy.deepcopy(self.policy)
+                        altered["groups"][index]["profiles"][name].remove(path)
+                        with self.subTest(profile=name, path=path), self.assertRaisesRegex(ValueError, "GNU.*incomplete"):
+                            check_contract(altered)
 
     def test_stale_input_binding_is_rejected(self):
         altered = copy.deepcopy(self.policy)
