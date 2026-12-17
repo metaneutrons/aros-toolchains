@@ -25,10 +25,9 @@ commit; the checkout is never modified.
    `f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea`. Upstream carries no
    source-owned CI contracts, GNU recipe regression scripts or SDK exporters,
    so preparation runs no source preflight; host prerequisites come from the
-   producer's `scripts/ci/install-build-prerequisites.sh`. The `gnu`
-   group applies the digest-bound source overlay in
-   `source-overlays/upstream.overlay.json` to a private copy of the
-   checkout. Each overlay entry points at the upstream pull request that
+   producer's `scripts/ci/install-build-prerequisites.sh`. Both GNU groups apply the
+   host compiler fix to a private checkout. The executor binds the exact
+   overlay for each group. Each overlay entry points at the upstream pull request that
    should make it unnecessary (`source-overlays/overlays.toml`). The selection
    lists no SDK products yet, so the run qualifies compilers only; SDK
    generation from upstream follows separately. The tools commit is the
@@ -105,7 +104,8 @@ errors; they are not execution receipts or release evidence.
 The `gnu` group selects `pc-x86_64`, `rpi-aarch64` and `rv32-esp32p4`.
 The `gnu-arm` group selects `arm-raspi` on the same hosts. Its AEABI library
 requires SoftFloat 3e. Only this group binds the additional source and the
-source-cache overlay. Each lane must consume its complete source lock. Every compiler lane is built
+source-cache patch. Each lane must consume its complete source lock.
+Every compiler lane is built
 twice for A/B comparison. The selection has no SDK candidates. The scheduler does not hardcode those counts. With no SDK lanes,
 the `v2-sdk` job is skipped instead of starting an empty matrix.
 

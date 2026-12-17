@@ -10,6 +10,8 @@ source_lock = "toolchains/gnu-16.2.0.sources.json"
 source_lock_sha256 = "d514ea77a10c6d8e2e8cfcf3aa337cab9fcd3e42d7073661d2353b9f10bfdb4d"
 profiles = "toolchains/profiles-sdk-gnu-v2.json"
 profiles_sha256 = "5da2169e2b507ca30f8afc6e02636816151f921ea40f77ffda4f4456b68df49b"
+source_overlay = "toolchains/source-overlays/host.overlay.json"
+source_overlay_sha256 = "aa19b9f5d2490898b6c849d9b73c5d71908e4f3dc53aad1b02a89e3a2399aa50"
 
 [[groups]]
 id = "gnu-arm"
