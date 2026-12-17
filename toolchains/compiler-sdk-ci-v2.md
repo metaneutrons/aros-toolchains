@@ -25,10 +25,9 @@ commit; the checkout is never modified.
    `f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea`. Upstream carries no
    source-owned CI contracts, GNU recipe regression scripts or SDK exporters,
    so preparation runs no source preflight; host prerequisites come from the
-   producer's `scripts/ci/install-build-prerequisites.sh`. The `gnu-rv32`
-   group applies the digest-bound source overlay in
-   `source-overlays/upstream.overlay.json` to a private copy of the
-   checkout. Each overlay entry points at the upstream pull request that
+   producer's `scripts/ci/install-build-prerequisites.sh`. Both GNU groups apply the
+   host compiler fix to a private checkout. The executor binds the exact
+   overlay for each group. Each overlay entry points at the upstream pull request that
    should make it unnecessary (`source-overlays/overlays.toml`). The selection
    lists no SDK products yet, so the run qualifies compilers only; SDK
    generation from upstream follows separately. The tools commit is the
@@ -102,9 +101,12 @@ when present. Only those two explicit files are selected; each is bounded to
 SDK command remains failed. These logs explain subordinate compiler/linker
 errors; they are not execution receipts or release evidence.
 
-The current selection derives one compiler lane (`gnu-rv32`,
-`rv32-esp32p4`) per host, built twice for A/B comparison, and no SDK
-candidates. The scheduler does not hardcode those counts. With no SDK lanes,
+The `gnu` group selects `pc-x86_64`, `rpi-aarch64` and `rv32-esp32p4`.
+The `gnu-arm` group selects `arm-raspi` on the same hosts. Its AEABI library
+requires SoftFloat 3e. Only this group binds the additional source and the
+source-cache patch. Each lane must consume its complete source lock.
+Every compiler lane is built
+twice for A/B comparison. The selection has no SDK candidates. The scheduler does not hardcode those counts. With no SDK lanes,
 the `v2-sdk` job is skipped instead of starting an empty matrix.
 
 Compiler production uses the selected clean upstream AROS revision plus the
@@ -213,7 +215,7 @@ release evidence must come from GitHub-hosted runners, so a self-hosted runner i
 not an option. The macOS host still builds and compares both LLVM compiler
 copies. SDK packages are host-independent, so no package is lost; what is given
 up is the proof that the macOS-hosted LLVM compiler generates the same SDK
-bytes as the Linux-hosted ones. The `gnu-rv32` group keeps all three hosts. The
+bytes as the Linux-hosted ones. The `gnu` group keeps all three hosts. The
 host policy is owned by aros-tools (`sdk_generation_required_on_host`); the
 scripts here only check that the list is a closed, sorted subset of the SDK,
 compiler profile and host product.

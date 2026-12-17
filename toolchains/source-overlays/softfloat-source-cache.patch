@@ -1,0 +1,13 @@
+diff --git a/compiler/softfloat/mmakefile.src b/compiler/softfloat/mmakefile.src
+index 8ac3c248656b8e86f25ecd435dfb09d5fd7ece8b..e615b5f1139a1361b4ea8c45e0d8148b6828e6b2 100644
+--- a/compiler/softfloat/mmakefile.src
++++ b/compiler/softfloat/mmakefile.src
+@@ -10,7 +10,7 @@ SOFTFLOATARCHSUFFIX := "zip"
+ SOFTFLOATARCHSRCDIR := $(PORTSDIR)/libsoftfloat/$(SOFTFLOATARCHBASE)
+ 
+ %fetch mmake=linklibs-softfloat-fetch archive=$(SOFTFLOATARCHBASE) destination=$(PORTSDIR)/libsoftfloat \
+-    archive_origins=$(SOFTFLOATREPOSITORIES) suffixes=$(SOFTFLOATARCHSUFFIX) \
++    location=$(PORTSSOURCEDIR) archive_origins=$(SOFTFLOATREPOSITORIES) suffixes=$(SOFTFLOATARCHSUFFIX) \
+     patches_specs=$(PATCHSPEC)
+ 
+ %create_patch mmake=linklibs-softfloat-create-patch \

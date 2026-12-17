@@ -4,8 +4,9 @@ These documents stage the first GNU input group. They do not activate a release
 workflow or qualify a compiler, SDK, board boot or publication.
 
 - `gnu-16.2.0.sources.json` pins the measured GCC 16.2.0 / Binutils 2.47
-  closure: nine source archives and three upstream host-Python archives. It is
-  byte-identical to the lock used by the retained local GNU compiler proofs.
+  closure of 24 source archives and three host Python archives for PC,
+  AArch64 and RV32. ARM32 adds SoftFloat 3e in its own locked input group.
+  The input tests compare all shared source and host package records.
 - `profiles-gnu-rv32-v2.json` selects only `rv32-esp32p4`, with the reviewed
   `ilp32f` ABI, `medany` code model and P4 ISA. RV64 is deliberately excluded
   from this release group. The GNU source closure itself is shared; the profile

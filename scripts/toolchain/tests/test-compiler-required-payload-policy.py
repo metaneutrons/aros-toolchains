@@ -32,29 +32,15 @@ def check_contract(policy):
             raw = (ROOT / selected[field]).read_bytes()
             if group[field + "_sha256"] != hashlib.sha256(raw).hexdigest():
                 raise ValueError("required-payload document binding is stale")
-        profiles = json.loads((ROOT / selected["profiles"]).read_bytes())["profiles"]
+        matrix = json.loads((ROOT / selected["profiles"]).read_bytes())
+        profiles = matrix["profiles"]
         if set(group["profiles"]) != {profile["name"] for profile in profiles}:
             raise ValueError("required-payload profile closure differs")
 
-    gnu = set(groups["gnu-rv32"]["profiles"]["rv32-esp32p4"])
-    required_gnu = {
-        "riscv-aros-gcc", "riscv-aros-g++", "riscv-aros-collect-aros",
-        "riscv-aros/bin/collect-aros", "riscv-aros/bin/ld", "riscv-aros/bin/strip",
-        "aros-collector-tools.json", "riscv-aros/bin/aros-collector-tools.json",
-        "toolchain-tools.json", "toolchain-manifest.json",
-        "libexec/gcc/riscv-aros/16.2.0/cc1", "libexec/gcc/riscv-aros/16.2.0/cc1plus",
-        "lib/gcc/riscv-aros/16.2.0/libgcc.a",
-        "lib/gcc/riscv-aros/16.2.0/libstdc++.a",
-        "lib/gcc/riscv-aros/16.2.0/libsupc++.a",
-        "lib/gcc/riscv-aros/16.2.0/include/stdarg.h",
-        "lib/gcc/riscv-aros/16.2.0/include/stddef.h",
-        "lib/gcc/riscv-aros/16.2.0/include/c++/vector",
-        "lib/gcc/riscv-aros/16.2.0/include/c++/riscv-aros/bits/c++config.h",
-    }
-    if not required_gnu <= gnu:
-        raise ValueError("GNU executable/header/runtime policy is incomplete")
-    if any(path.endswith(("/specs", "/collect2", "/libgcc_eh.a")) for path in gnu):
-        raise ValueError("GNU policy requires an unselected conditional install output")
+        if matrix["family"] == "gnu":
+            for profile in profiles:
+                check_gnu_products(profile["target_triple"], group["profiles"][profile["name"]])
+
     if "llvm" not in groups:
         return
     for name, paths in groups["llvm"]["profiles"].items():
@@ -69,6 +55,37 @@ def check_contract(policy):
     if not {"lib/clang/23.1.0/lib/aros/libclang_rt.builtins-i386.a",
             "lib/clang/23.1.0/lib/aros/libclang_rt.builtins-x86_64.a"} <= pc:
         raise ValueError("PC multilib runtime policy is incomplete")
+
+
+def check_gnu_products(triple, paths):
+    gnu = set(paths)
+    required_gnu = {
+        f"{triple}-gcc", f"{triple}-g++", f"{triple}-collect-aros",
+        f"{triple}/bin/collect-aros", f"{triple}/bin/ld", f"{triple}/bin/strip",
+        "aros-collector-tools.json", f"{triple}/bin/aros-collector-tools.json",
+        "toolchain-tools.json", "toolchain-manifest.json",
+        f"libexec/gcc/{triple}/16.2.0/cc1", f"libexec/gcc/{triple}/16.2.0/cc1plus",
+        f"lib/gcc/{triple}/16.2.0/libgcc.a",
+        f"lib/gcc/{triple}/16.2.0/libstdc++.a",
+        f"lib/gcc/{triple}/16.2.0/libsupc++.a",
+        f"lib/gcc/{triple}/16.2.0/include/stdarg.h",
+        f"lib/gcc/{triple}/16.2.0/include/stddef.h",
+        f"lib/gcc/{triple}/16.2.0/include/c++/vector",
+        f"lib/gcc/{triple}/16.2.0/include/c++/{triple}/bits/c++config.h",
+    }
+    if triple == "arm-aros":
+        multilib = "arm/el/v7-a+fp/vfpv3-d16/hard"
+        runtime_base = f"lib/gcc/{triple}/16.2.0/{multilib}"
+        required_gnu.add(
+            f"lib/gcc/{triple}/16.2.0/include/c++/{triple}/{multilib}/bits/c++config.h"
+        )
+        required_gnu.update(
+            f"{runtime_base}/{name}" for name in ("libgcc.a", "libstdc++.a", "libsupc++.a")
+        )
+    if not required_gnu <= gnu:
+        raise ValueError("GNU executable/header/runtime policy is incomplete")
+    if any(path.endswith(("/specs", "/collect2", "/libgcc_eh.a")) for path in gnu):
+        raise ValueError("GNU policy requires an unselected conditional install output")
 
 
 def check_preparation_gate(workflow):
@@ -97,13 +114,17 @@ class CommittedPolicyTests(unittest.TestCase):
         check_contract(self.policy)
 
     def test_missing_gnu_runtime_header_or_internal_compiler_is_rejected(self):
-        paths = self.policy["groups"][0]["profiles"]["rv32-esp32p4"]
-        for path in paths:
-            if "libgcc.a" in path or "cc1plus" in path or "c++config.h" in path:
-                altered = copy.deepcopy(self.policy)
-                altered["groups"][0]["profiles"]["rv32-esp32p4"].remove(path)
-                with self.assertRaisesRegex(ValueError, "GNU.*incomplete"):
-                    check_contract(altered)
+        for index, group in enumerate(self.policy["groups"]):
+            if group["group_id"] == "llvm":
+                continue
+            for name, paths in group["profiles"].items():
+                for path in paths:
+                    if path.endswith(("/libgcc.a", "/libstdc++.a", "/libsupc++.a",
+                                      "/cc1plus", "/c++config.h")):
+                        altered = copy.deepcopy(self.policy)
+                        altered["groups"][index]["profiles"][name].remove(path)
+                        with self.subTest(profile=name, path=path), self.assertRaisesRegex(ValueError, "GNU.*incomplete"):
+                            check_contract(altered)
 
     def test_stale_input_binding_is_rejected(self):
         altered = copy.deepcopy(self.policy)

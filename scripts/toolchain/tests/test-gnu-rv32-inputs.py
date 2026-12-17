@@ -326,6 +326,14 @@ def main() -> None:
 
     source_lock, source_lock_raw = load_document(SOURCE_LOCK_PATH)
     require_source_lock_scope(source_lock)
+    arm, arm_raw = load_document(REPOSITORY_ROOT / "toolchains/gnu-arm-16.2.0.sources.json")
+    require_digest(arm_raw, "b22b4556db27684a2f8f2a2e6393aef0beff0b66e3c8e08d96708067b516dc37", "GNU ARM source lock")
+    arm_only = [item for item in arm["sources"] if item["component"] == "softfloat"]
+    require(len(arm_only) == 1 and arm_only[0]["version"] == "3e",
+            "ARM32 requires exactly one SoftFloat 3e input")
+    shared = [item for item in arm["sources"] if item not in arm_only]
+    require(dict(arm, sources=shared) == source_lock,
+            "GNU locks must have identical shared sources and host packages")
     require_digest(source_lock_raw, EXPECTED_SOURCE_LOCK_SHA256, "GNU source lock")
 
     compatibility_ports_lock, compatibility_ports_lock_raw = load_document(
@@ -369,7 +377,7 @@ def main() -> None:
     ]
     expect_scope_failure(
         "omitted source entry",
-        "GNU 16.2.0 source lock must contain exactly the measured 24 entries",
+        f"GNU 16.2.0 source lock must contain exactly the measured {len(SOURCE_VERSIONS)} entries",
         lambda: require_source_lock_scope(omitted_source_probe),
     )
 

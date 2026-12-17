@@ -106,6 +106,7 @@ def producer_digest(producer, src_sha):
     structured_pins = {
         "toolchains/compiler-sdk-ci-selection-v2.json": "source_commit",
         "toolchains/compatibility-ports-sdk-v3.json": "upstream_commit",
+        "toolchains/profiles-sdk-gnu-arm-v2.json": "upstream_commit",
         "toolchains/profiles-sdk-gnu-v2.json": "upstream_commit",
         "toolchains/profiles-sdk-llvm-v2.json": "upstream_commit",
     }

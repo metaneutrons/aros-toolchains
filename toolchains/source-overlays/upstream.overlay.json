@@ -30,6 +30,25 @@
           "after_sha256": "3bb8c4f925cca22ae4cde6eee3910ecb6bc84daa60da00931d01605406bd9724"
         }
       ]
+    },
+    {
+      "id": "softfloat-source-cache",
+      "upstream": "https://github.com/aros-development-team/AROS/pull/2722",
+      "origin": {
+        "repository": "https://github.com/metaneutrons/AROS",
+        "branch": "upstream/softfloat-source-cache",
+        "base": "7cb8a16db5adf1476c247561c3f28057130b31bf",
+        "commit": "8fa04caca3d2d5e55c6c3edf57445d88bf780c9c"
+      },
+      "patch": "toolchains/source-overlays/softfloat-source-cache.patch",
+      "patch_sha256": "f276b83e0dd86d4a71f08a021633b0ffbe6eb8cb54f4dad87f6be73937d2d71a",
+      "files": [
+        {
+          "path": "compiler/softfloat/mmakefile.src",
+          "before_sha256": "7895693171bd968593ac08b087c7106d3f2558d92bea5cd11b72fbb63a53f3ae",
+          "after_sha256": "e1d08fcd055cfd098247d888d4ab92e069b55d1fd4be8670019282baf610e498"
+        }
+      ]
     }
   ]
 }

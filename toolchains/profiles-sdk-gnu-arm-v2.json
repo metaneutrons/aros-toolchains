@@ -1,0 +1,24 @@
+{
+  "schema": "aros-toolchain-profiles-v2",
+  "family": "gnu",
+  "upstream_commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
+  "profiles": [
+    {
+      "name": "arm-raspi",
+      "configure_target": "raspi-armhf",
+      "upstream_output_target": "raspi-arm",
+      "target_triple": "arm-aros",
+      "cpu": "arm",
+      "platform": "raspi",
+      "float_abi": "hard",
+      "capabilities": [
+        "c",
+        "cxx",
+        "libgcc",
+        "libstdcxx",
+        "libsupcxx",
+        "standalone-collector"
+      ]
+    }
+  ]
+}

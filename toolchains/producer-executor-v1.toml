@@ -5,10 +5,19 @@ contract_sha256 = "dad497dab555beeb9c1dd79e10b8804cb7a248dbcb5bc7394fe9510bdc0b9
 tools_commit = "108e4b6250bb95aeb4373f61bba5fc508d8a1054"
 
 [[groups]]
-id = "gnu-rv32"
+id = "gnu"
 source_lock = "toolchains/gnu-16.2.0.sources.json"
 source_lock_sha256 = "d514ea77a10c6d8e2e8cfcf3aa337cab9fcd3e42d7073661d2353b9f10bfdb4d"
 profiles = "toolchains/profiles-sdk-gnu-v2.json"
-profiles_sha256 = "7401913d20868aa41678588774ec3e9494593a6aa66a402f34bd9cc40eaabe2a"
-source_overlay = "toolchains/source-overlays/upstream.overlay.json"
+profiles_sha256 = "5da2169e2b507ca30f8afc6e02636816151f921ea40f77ffda4f4456b68df49b"
+source_overlay = "toolchains/source-overlays/host.overlay.json"
 source_overlay_sha256 = "aa19b9f5d2490898b6c849d9b73c5d71908e4f3dc53aad1b02a89e3a2399aa50"
+
+[[groups]]
+id = "gnu-arm"
+source_lock = "toolchains/gnu-arm-16.2.0.sources.json"
+source_lock_sha256 = "b22b4556db27684a2f8f2a2e6393aef0beff0b66e3c8e08d96708067b516dc37"
+profiles = "toolchains/profiles-sdk-gnu-arm-v2.json"
+profiles_sha256 = "92422a9cf5f2511fb92dcd58c84dc2b4c25a8779c55ecc825aa8b401a0d1b482"
+source_overlay = "toolchains/source-overlays/upstream.overlay.json"
+source_overlay_sha256 = "afad750f1b4e7937443e2e50ddbc3a4ed5016aad59164c35cd2c326c2260f0ba"
