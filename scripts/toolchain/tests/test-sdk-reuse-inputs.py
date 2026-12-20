@@ -166,9 +166,15 @@ abi = "b"
         run("git", "add", ".", cwd=repo)
         run("git", "commit", "-qm", message, cwd=repo)
 
+    def use_upstream_layout(self) -> None:
+        (self.source / "aros-targets.toml").unlink()
+        for contract in (self.source / "contracts").glob("*.json"):
+            contract.unlink()
+        self._commit(self.source, "upstream source without SDK declarations")
+
     def fingerprint(self) -> dict[str, dict]:
-        def head(repo):
-            return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        def head(repo, revision="HEAD"):
+            return subprocess.check_output(["git", "rev-parse", revision], cwd=repo, text=True).strip()
 
         def update(path, function):
             value = json.loads(path.read_bytes())
@@ -180,10 +186,10 @@ abi = "b"
             lambda d: d.update(producer_commit=head(self.producer)),
         )
         update(self.manifest_path, lambda d: d.update(context={"producer_commit": head(self.producer)}))
+        source_commit = head(self.source)
+        source_tree = head(self.source, "HEAD^{tree}")
         for path in self.inputs.glob("identity-*.json"):
-            update(
-                path, lambda d: d["source"].update(commit=head(self.source), content_sha256=head(self.source))
-            )
+            update(path, lambda d: d["source"].update(commit=source_commit, git_tree=source_tree))
         plan_path = self.inputs / "plan.json"
         plan = json.loads(plan_path.read_bytes())
         for row in plan["sdks"]:
@@ -272,6 +278,51 @@ class TestSdkReuseInputs(unittest.TestCase):
             self.assertNotEqual(
                 before[sdk_id]["components"]["shared_source"], after[sdk_id]["components"]["shared_source"]
             )
+
+    def test_upstream_layout_guards_every_committed_source_entry(self) -> None:
+        self.fixture.use_upstream_layout()
+        before = self.fixture.fingerprint()
+        self.fixture._write(self.fixture.source / "gen/a.py", "print('new generator')\n")
+        self.assertEqual(self.fixture.fingerprint(), before)
+        self.fixture._commit(self.fixture.source, "build: change generator")
+        after = self.fixture.fingerprint()
+        for sdk_id in ("sdk-a", "sdk-b"):
+            self.assertNotEqual(
+                before[sdk_id]["components"]["shared_source"], after[sdk_id]["components"]["shared_source"]
+            )
+            self.assertNotEqual(before[sdk_id]["input_sha256"], after[sdk_id]["input_sha256"])
+
+    def test_upstream_layout_binds_consumer_contract_and_projection_per_sdk(self) -> None:
+        self.fixture.use_upstream_layout()
+        path = self.fixture.inputs / "identity-a.json"
+        before = self.fixture.fingerprint()
+        for field in ("contract_sha256", "content_sha256"):
+            with self.subTest(field=field):
+                identity = json.loads(path.read_bytes())
+                identity["source"][field] = "f" * 64
+                self.fixture._write(path, json.dumps(identity))
+                after = self.fixture.fingerprint()
+                self.assertNotEqual(
+                    before["sdk-a"]["components"]["contract"], after["sdk-a"]["components"]["contract"]
+                )
+                self.assertNotEqual(before["sdk-a"]["input_sha256"], after["sdk-a"]["input_sha256"])
+                self.assertEqual(before["sdk-b"], after["sdk-b"])
+                before = after
+
+    def test_upstream_layout_rejects_an_invalid_prepared_contract_digest(self) -> None:
+        self.fixture.use_upstream_layout()
+        path = self.fixture.inputs / "identity-a.json"
+        identity = json.loads(path.read_bytes())
+        identity["source"]["contract_sha256"] = "invalid"
+        self.fixture._write(path, json.dumps(identity))
+        with self.assertRaisesRegex(SDK.origin.OriginError, "invalid prepared SDK source contract_sha256"):
+            self.fixture.fingerprint()
+
+    def test_compiler_only_plan_reports_no_sdk_products(self) -> None:
+        self.fixture.use_upstream_layout()
+        self.fixture._write(self.fixture.inputs / "plan.json", json.dumps({"sdks": [], "sdk_generation_lanes": []}))
+        with self.assertRaisesRegex(SDK.origin.OriginError, "SDK release plan selects no SDK products"):
+            self.fixture.fingerprint()
 
     def test_compiler_payload_changes_but_owner_provenance_does_not(self) -> None:
         before = self.fixture.fingerprint()

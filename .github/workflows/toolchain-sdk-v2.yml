@@ -37,6 +37,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check that the selected commit enables SDK products
+        run: |
+          set -euo pipefail
+          if ! jq -e '.sdks | type == "array" and length > 0' toolchains/compiler-sdk-ci-selection-v2.json > /dev/null; then
+            echo "::error::This producer commit does not select any SDK products."
+            exit 1
+          fi
       - name: Verify the selected compiler attempt and its signed manifest
         id: verify
         env:

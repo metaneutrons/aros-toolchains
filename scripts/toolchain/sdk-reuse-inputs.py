@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import importlib.util
+import re
 import subprocess
 import sys
 import tomllib
@@ -69,6 +70,12 @@ def read_selected(inputs, ref):
 
 def source_components(source, plan):
     source_files = entries(source)
+    if "aros-targets.toml" not in source_files:
+        # Without in-tree declarations a source change may affect every SDK.
+        # Include every committed entry and bind the prepared consumer contract
+        # and materialized source separately for each SDK below.
+        return checksum(source_files), None
+
     config = tomllib.loads(committed(source, "aros-targets.toml").decode())
     targets = {row["name"]: row for row in config["targets"]}
     declarations = {}
@@ -146,16 +153,33 @@ def compute(inputs, manifest_path, source, producer):
         release["producer_commit"] == producer_sha == manifest["context"]["producer_commit"],
         "producer checkout differs from the admitted compiler run",
     )
+    origin.require(plan["sdks"], "SDK release plan selects no SDK products")
     shared_source, declarations = source_components(source, plan)
+    source_tree = git(source, "rev-parse", "HEAD^{tree}").decode().strip() if declarations is None else None
     shared_producer = producer_digest(producer, src_sha)
     lanes = compiler_archives(manifest)
     result = {}
     for sdk in plan["sdks"]:
         sdk_id = sdk["id"]
         identity = read_selected(inputs, sdk["identity"])
+        identity_source = identity["source"]
         origin.require(
-            identity["source"]["commit"] == src_sha, "SDK source checkout differs from prepared identity"
+            identity_source["commit"] == src_sha, "SDK source checkout differs from prepared identity"
         )
+        if declarations is None:
+            origin.require(
+                identity_source["git_tree"] == source_tree, "SDK source tree differs from prepared identity"
+            )
+            contract = {"preset": sdk["source_preset"]}
+            for field in ("content_sha256", "contract_sha256"):
+                value = identity_source[field]
+                origin.require(
+                    isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value),
+                    f"invalid prepared SDK source {field}",
+                )
+                contract[field] = value
+        else:
+            contract = declarations[sdk_id]
         compiler = [
             (r["group_id"], r["profile"], r["host"])
             for r in plan["sdk_generation_lanes"]
@@ -165,7 +189,7 @@ def compute(inputs, manifest_path, source, producer):
         components = {
             "shared_source": shared_source,
             "producer": shared_producer,
-            "contract": checksum(declarations[sdk_id]),
+            "contract": checksum(contract),
             "tools": release["tools_commit"],
             "identity": checksum({k: v for k, v in identity.items() if k != "source"}),
             "compiler": checksum([(key, lanes[key]) for key in sorted(compiler)]),
