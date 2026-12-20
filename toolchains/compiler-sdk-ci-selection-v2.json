@@ -1,7 +1,7 @@
 {
   "schema": "aros-compiler-sdk-ci-selection-v2",
   "source_commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
-  "tools_commit": "255933b93b16d734e1120277212b63bbde170128",
+  "tools_commit": "a864185f59bf1bb2b6ad5073737285f77faba853",
   "groups": [
     {
       "id": "gnu",

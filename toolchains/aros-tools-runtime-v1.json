@@ -1,84 +1,84 @@
 {
   "schema": "aros-tools-runtime-v1",
   "repository": "metaneutrons/aros-tools",
-  "release_id": 486385955,
-  "version": "0.6.23",
-  "tag": "v0.6.23",
-  "tag_object": "fe8e385fcee091ab0297141058fb18e92f2ddb96",
-  "source_commit": "255933b93b16d734e1120277212b63bbde170128",
-  "source_tree": "85cb23b6d1aa6a0c9cd827e16ff3c393a2c22ff7",
-  "source_date_epoch": 1797508146,
+  "release_id": 490275443,
+  "version": "0.6.24",
+  "tag": "v0.6.24",
+  "tag_object": "17b068631bb9edcb3ff9720243dc672433f6a88f",
+  "source_commit": "a864185f59bf1bb2b6ad5073737285f77faba853",
+  "source_tree": "e7befdd1c032168d71685770ca73700adfd92f96",
+  "source_date_epoch": 1797785765,
   "signer_workflow": "metaneutrons/aros-tools/.github/workflows/release.yml",
-  "certificate_identity": "https://github.com/metaneutrons/aros-tools/.github/workflows/release.yml@refs/tags/v0.6.23",
+  "certificate_identity": "https://github.com/metaneutrons/aros-tools/.github/workflows/release.yml@refs/tags/v0.6.24",
   "certificate_oidc_issuer": "https://token.actions.githubusercontent.com",
   "hosts": {
     "linux-x86_64": {
       "target": "x86_64-unknown-linux-gnu",
       "archive": {
-        "name": "aros-tools-v0.6.23-x86_64-unknown-linux-gnu.tar.gz",
-        "sha256": "5bcd91ed4953a22407f658da1362c08c2b15da5b072eb84428ef306255d43eda",
-        "size": 27190806
+        "name": "aros-tools-v0.6.24-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "031e3915521f9b825cc313493d1266d9f6005c43baa10d0dc53051895bb3d294",
+        "size": 27201327
       },
       "manifest": {
-        "name": "aros-tools-v0.6.23-x86_64-unknown-linux-gnu.tar.gz.manifest.json",
-        "sha256": "47accead23db63f75bbb8d798aec5ffa1a7423de69dc07cbbcb98a2a3468beff",
+        "name": "aros-tools-v0.6.24-x86_64-unknown-linux-gnu.tar.gz.manifest.json",
+        "sha256": "e42f6002b67158ecaaeb2f7ef6739396bb062a3fc6c1e132978c2afb5a38f2ae",
         "size": 2136
       },
       "archive_bundle": {
-        "name": "aros-tools-v0.6.23-x86_64-unknown-linux-gnu.tar.gz.sigstore.json",
-        "sha256": "1f6bb82337ad4c5fddca916726c8b0d8f68de737e12f1fb410970867202d6a8f",
-        "size": 10296
+        "name": "aros-tools-v0.6.24-x86_64-unknown-linux-gnu.tar.gz.sigstore.json",
+        "sha256": "c156da3077f40cfe966a907005c8f9acdbada234ef2ad001d124dd007f05a444",
+        "size": 10536
       },
       "manifest_bundle": {
-        "name": "aros-tools-v0.6.23-x86_64-unknown-linux-gnu.tar.gz.manifest.json.sigstore.json",
-        "sha256": "63dfaa0d49aa3fb2352964ec27dcf526f6ccfdba516fcb3435f5766124cfe1bc",
-        "size": 10156
+        "name": "aros-tools-v0.6.24-x86_64-unknown-linux-gnu.tar.gz.manifest.json.sigstore.json",
+        "sha256": "c215254bd351fe74bda0095a0c47b12174761f16b97521890f83086518b7a094",
+        "size": 10252
       }
     },
     "linux-aarch64": {
       "target": "aarch64-unknown-linux-gnu",
       "archive": {
-        "name": "aros-tools-v0.6.23-aarch64-unknown-linux-gnu.tar.gz",
-        "sha256": "f50c047141082563ae46568811e82cd39b81ac8fa1acb8aef06c36da02dfacbe",
-        "size": 26060217
+        "name": "aros-tools-v0.6.24-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "51469120c4dc404d7647c1517006a2be482553eff61b40ed412cf94f86c72b6f",
+        "size": 26157030
       },
       "manifest": {
-        "name": "aros-tools-v0.6.23-aarch64-unknown-linux-gnu.tar.gz.manifest.json",
-        "sha256": "362d92df06693a508d063179e74a0799463a1ac1fa8b32ab203fa67b376280b6",
+        "name": "aros-tools-v0.6.24-aarch64-unknown-linux-gnu.tar.gz.manifest.json",
+        "sha256": "c035dc7ecd0f4e1b3ba8511942c4ad7ddd55a3d232371f3de69ffcf31ec9989a",
         "size": 2138
       },
       "archive_bundle": {
-        "name": "aros-tools-v0.6.23-aarch64-unknown-linux-gnu.tar.gz.sigstore.json",
-        "sha256": "4fc245fb10c7b83be7143347edeb7b647432c793723fbc19d1286d48e1cbc283",
-        "size": 10108
+        "name": "aros-tools-v0.6.24-aarch64-unknown-linux-gnu.tar.gz.sigstore.json",
+        "sha256": "6a7e7964138bdbc711aa3b6501f3b6f2ec6d90fb3c4a6d99bda801527e1258dc",
+        "size": 10168
       },
       "manifest_bundle": {
-        "name": "aros-tools-v0.6.23-aarch64-unknown-linux-gnu.tar.gz.manifest.json.sigstore.json",
-        "sha256": "343ed8f06017f98ad6c5c0c569a4beec9fd9e0104e588b46c3901a40a4c5462e",
-        "size": 10220
+        "name": "aros-tools-v0.6.24-aarch64-unknown-linux-gnu.tar.gz.manifest.json.sigstore.json",
+        "sha256": "66e253b12c00c9e1a12f0e7c54f5e2dd18f71880d78852b7fc785172e6286a80",
+        "size": 10248
       }
     },
     "macos-aarch64": {
       "target": "aarch64-apple-darwin",
       "archive": {
-        "name": "aros-tools-v0.6.23-aarch64-apple-darwin.tar.gz",
-        "sha256": "7edcf01615bb0e9f5382c8a24b91fe61225f55521d46ee4e792fa7317051061e",
-        "size": 24461187
+        "name": "aros-tools-v0.6.24-aarch64-apple-darwin.tar.gz",
+        "sha256": "c6fb5ae5648c22b4fb31bc0d82c2ad4cd43d49a829f4e57300ec40d8aec939d8",
+        "size": 24531088
       },
       "manifest": {
-        "name": "aros-tools-v0.6.23-aarch64-apple-darwin.tar.gz.manifest.json",
-        "sha256": "5e6b6831d4c27505b074e25b4cdef3890657377938b284136560eb8c22ea3b40",
+        "name": "aros-tools-v0.6.24-aarch64-apple-darwin.tar.gz.manifest.json",
+        "sha256": "0c9676f6c3791daca1b9301633d246fb340ef3db04c850a439f20aca99337aac",
         "size": 2127
       },
       "archive_bundle": {
-        "name": "aros-tools-v0.6.23-aarch64-apple-darwin.tar.gz.sigstore.json",
-        "sha256": "4be8939aa2758eb5a7f3efa2d215632086d95e348165555401616a0f2bd37ccd",
-        "size": 10212
+        "name": "aros-tools-v0.6.24-aarch64-apple-darwin.tar.gz.sigstore.json",
+        "sha256": "f767ede3c61ce2857e28377642f0d31a59411faad3e1788c53554cd19a403c8c",
+        "size": 10300
       },
       "manifest_bundle": {
-        "name": "aros-tools-v0.6.23-aarch64-apple-darwin.tar.gz.manifest.json.sigstore.json",
-        "sha256": "b845796c69092cf598c5e70ac56d51fe1555a2a234588c58f94edcdfe4679614",
-        "size": 10296
+        "name": "aros-tools-v0.6.24-aarch64-apple-darwin.tar.gz.manifest.json.sigstore.json",
+        "sha256": "fcf3d7a2de8de4c3584ba7e6ab647dad67c73b628f8421dcf0548b82f9ef4a3f",
+        "size": 10396
       }
     }
   }
