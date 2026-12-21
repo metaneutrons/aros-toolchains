@@ -1,0 +1,22 @@
+{
+  "schema": "aros-upstream-sdk-sources-v1",
+  "compiler_source_lock": "toolchains/gnu-16.2.0.sources.json",
+  "directories": {
+    "6.22.tar.gz": "codesets",
+    "v2.12.0.tar.gz": "utf8proc"
+  },
+  "sources": [
+    {
+      "filename": "SpecialCasing.txt",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/SpecialCasing.txt",
+      "sha256": "8538dea57c184f1ef3783885ea79677b10f6efa06423717157e63712f14d1ad2",
+      "size": 17422
+    },
+    {
+      "filename": "UnicodeData.txt",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt",
+      "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950",
+      "size": 2243593
+    }
+  ]
+}

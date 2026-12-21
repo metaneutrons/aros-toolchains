@@ -1,0 +1,301 @@
+# Publish one release from a successful compiler qualification run.
+#
+# The compiler packages are taken over byte for byte. The pc-x86_64 SDK is
+# built twice from the same upstream AROS commit with upstream's `make sdk`.
+# The draft is complete and signed before anybody approves the publication.
+name: Publish toolchain release
+
+on:
+  workflow_dispatch:
+    inputs:
+      compiler_run_id:
+        description: Successful "Toolchain V2 compilers" run on main
+        required: true
+        type: string
+      release:
+        description: Create the draft for version.txt; otherwise only build and check everything
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolchain-publish
+  cancel-in-progress: false
+
+env:
+  COMPILER_RUN_ID: ${{ inputs.compiler_run_id }}
+  SDK_PROFILE: pc-x86_64
+  SDK_TRIPLE: x86_64-aros
+  GCC_VERSION: 16.2.0
+  BINUTILS_VERSION: '2.47'
+
+jobs:
+  select:
+    name: Select compiler run and version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      source_commit: ${{ steps.compiler.outputs.source_commit }}
+      tools_commit: ${{ steps.compiler.outputs.tools_commit }}
+      compiler_sha256: ${{ steps.compiler.outputs.compiler_sha256 }}
+      compiler_archive: ${{ steps.compiler.outputs.compiler_archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Require a version that has no tag and no release
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          version=$(cat version.txt)
+          if [[ "$RELEASE" != true ]]; then
+            printf 'tag=check\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]]; then
+            echo "::error::v$version is already tagged. Merge the release pull request first."
+            exit 1
+          fi
+          printf 'tag=v%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - id: compiler
+        name: Verify the compiler run and collect the SDK's compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/toolchain/collect-release-compilers.py \
+            --repository "$GITHUB_REPOSITORY" --run-id "$COMPILER_RUN_ID" \
+            --host linux-x86_64 --profile "$SDK_PROFILE" \
+            --output-dir "$RUNNER_TEMP/compiler" | tee "$RUNNER_TEMP/compiler.json"
+          jq -er '"source_commit=\(.source_commit)", "tools_commit=\(.tools_commit)",
+            (.packages | if length == 1 then .[0] else error("ambiguous compiler") end |
+             "compiler_sha256=\(.sha256)", "compiler_archive=\(.archive)")' \
+            "$RUNNER_TEMP/compiler.json" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: publish-compiler
+          path: ${{ runner.temp }}/compiler/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  sources:
+    name: Fetch locked sources
+    needs: select
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch every third-party source by SHA-256
+        run: |
+          python3 -B scripts/toolchain/fetch-upstream-sdk-sources.py \
+            --lock toolchains/upstream-sdk-sources.json --output-dir "$RUNNER_TEMP/ports"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: publish-ports
+          path: ${{ runner.temp }}/ports/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  sdk:
+    name: Upstream SDK (${{ matrix.copy }})
+    needs: [select, sources]
+    strategy:
+      matrix:
+        copy: [a, b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/checkout-pinned-recursive-source
+        with:
+          repository: aros-development-team/AROS
+          ref: ${{ needs.select.outputs.source_commit }}
+          # Different source and build paths in both copies.
+          path: upstream/${{ matrix.copy }}/aros
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: publish-compiler
+          path: ${{ runner.temp }}/compiler
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: publish-ports
+          path: ${{ runner.temp }}/ports
+      - uses: ./.github/actions/disable-google-chrome-apt-source
+      - name: Install build prerequisites
+        run: |
+          bash scripts/ci/install-build-prerequisites.sh
+          sudo apt-get install -y --no-install-recommends python3-mako python3-yaml
+      - name: Build, check and pack the SDK
+        env:
+          COMPILER: ${{ needs.select.outputs.compiler_archive }}
+          COMPILER_SHA256: ${{ needs.select.outputs.compiler_sha256 }}
+          COPY: ${{ matrix.copy }}
+        run: |
+          bash scripts/toolchain/build-upstream-sdk.sh \
+            --compiler-archive "$RUNNER_TEMP/compiler/$COMPILER" --compiler-sha256 "$COMPILER_SHA256" \
+            --source-dir "upstream/$COPY/aros" --target "$SDK_PROFILE" --triple "$SDK_TRIPLE" \
+            --gcc-version "$GCC_VERSION" --binutils-version "$BINUTILS_VERSION" \
+            --ports-dir "$RUNNER_TEMP/ports" --work-dir "$RUNNER_TEMP/sdk-work-$COPY" \
+            --output-dir "$RUNNER_TEMP/sdk" --jobs 4
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: publish-sdk-${{ matrix.copy }}
+          path: ${{ runner.temp }}/sdk/
+          if-no-files-found: warn
+          retention-days: 14
+
+  draft:
+    name: Assemble the release and create the signed draft
+    needs: [select, sdk]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      actions: read
+      attestations: write
+      contents: write
+      id-token: write
+    outputs:
+      release_id: ${{ steps.release.outputs.release_id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.select.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          pattern: publish-sdk-*
+          path: ${{ runner.temp }}/sdk
+      - name: Compare both SDK builds and take over the compiler packages
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/release"
+          for file in "$RUNNER_TEMP"/sdk/publish-sdk-a/aros-sdk-*; do
+            cmp "$file" "$RUNNER_TEMP/sdk/publish-sdk-b/$(basename "$file")"
+            cp "$file" "$RUNNER_TEMP/release/"
+          done
+          python3 -B scripts/toolchain/collect-release-compilers.py \
+            --repository "$GITHUB_REPOSITORY" --run-id "$COMPILER_RUN_ID" \
+            --output-dir "$RUNNER_TEMP/compilers" > "$RUNNER_TEMP/compilers.json"
+          mv "$RUNNER_TEMP"/compilers/* "$RUNNER_TEMP/release/"
+      - uses: ./.github/actions/checkout-pinned-recursive-source
+        with:
+          repository: aros-development-team/AROS
+          ref: ${{ needs.select.outputs.source_commit }}
+          path: upstream/aros
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: metaneutrons/aros-tools
+          ref: ${{ needs.select.outputs.tools_commit }}
+          persist-credentials: false
+          path: upstream/aros-tools
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: publish-ports
+          path: ${{ runner.temp }}/ports
+      - name: Pack the corresponding source
+        run: |
+          set -euo pipefail
+          bash scripts/toolchain/package-release-sources.sh upstream/aros "$RUNNER_TEMP/ports" \
+            upstream/aros-tools "$(jq -er .producer_commit "$RUNNER_TEMP/compilers.json")" \
+            "aros-toolchains-$TAG-sources" "$RUNNER_TEMP/release"
+      - name: Write the release index and checksums
+        run: |
+          python3 -B scripts/toolchain/write-release-index.py --tag "$TAG" \
+            --compilers "$RUNNER_TEMP/compilers.json" --release-dir "$RUNNER_TEMP/release" \
+            --notes "$RUNNER_TEMP/notes.md"
+      - name: Show the index and the release notes
+        run: cat "$RUNNER_TEMP/release/release-index.json" "$RUNNER_TEMP/release/SHA256SUMS" "$RUNNER_TEMP/notes.md"
+      - id: provenance
+        name: Sign the release files
+        if: inputs.release
+        uses: actions/attest-build-provenance@0f67c3f4856b2e3261c31976d6725780e5e4c373
+        with:
+          subject-checksums: ${{ runner.temp }}/release/SHA256SUMS
+      - id: release
+        name: Create the draft and compare its assets
+        if: inputs.release
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          cp "$BUNDLE" "$RUNNER_TEMP/release/toolchain-provenance.sigstore.json"
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          if [[ -n "$existing" ]]; then
+            echo "::error::A release or draft for $TAG already exists. Delete the draft to build a new one."
+            exit 1
+          fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "AROS Toolchains $TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP"/release/*
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\" and .draft)")
+          jq -r '.assets[] | "\(.digest | ltrimstr("sha256:"))  \(.name)"' <<< "$release" | sort -k2 > "$RUNNER_TEMP/uploaded"
+          (cd "$RUNNER_TEMP/release" && sha256sum -- *) | sort -k2 > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/uploaded"
+          jq -er '"release_id=\(.id)"' <<< "$release" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish the approved draft
+    needs: [select, draft]
+    if: inputs.release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Waits for the maintainer's approval.
+    environment: release
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      TAG: ${{ needs.select.outputs.tag }}
+      RELEASE_ID: ${{ needs.draft.outputs.release_id }}
+    steps:
+      - id: app
+        name: Issue the release tag App token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        with:
+          client-id: ${{ vars.RELEASE_TAG_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Create the annotated tag and publish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/releases/$RELEASE_ID" | jq -e --arg tag "$TAG" --arg sha "$GITHUB_SHA" \
+            '.draft and .tag_name == $tag and .target_commitish == $sha' > /dev/null
+          object=$(gh api "$api/git/tags" -f tag="$TAG" -f message="AROS Toolchains $TAG" \
+            -f object="$GITHUB_SHA" -f type=commit --jq .sha)
+          gh api "$api/git/refs" -f ref="refs/tags/$TAG" -f sha="$object" > /dev/null
+          gh api -X PATCH "$api/releases/$RELEASE_ID" -F draft=false -f make_latest=true --jq .html_url
+      - name: Let Release Please continue after this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          number=$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --label 'autorelease: pending' \
+            --json number,title --jq ".[] | select(.title | endswith(\"release ${TAG#v}\")) | .number")
+          [[ -z "$number" ]] || gh pr edit "$number" --repo "$GITHUB_REPOSITORY" \
+            --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'

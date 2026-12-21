@@ -41,7 +41,7 @@ silently replaced by a branch or by the executable archive.
 ## Producer pipeline
 
 The producer is the V2 path in `toolchain-release.yml` (modes `qualify-v2`,
-`qualify-v2-split` and `qualify-v2-full`, plus the tag push), together with
+`qualify-v2-split` and `qualify-v2-full`), together with
 `toolchain-compilers-v2.yml`, `toolchain-sdk-v2.yml` and
 `toolchain-v2-inputs.yml`. The
 [compiler and SDK diagnostic](compiler-sdk-ci-v2.md) describes its stages. It
@@ -119,20 +119,14 @@ three-profile A/B qualification.
 
 A new `aros-toolchains` release is not created automatically when
 `aros-tools` releases. Release Please prepares a version and changelog pull
-request; it cannot create the tag or GitHub Release. After that PR is reviewed
-and merged, a maintainer creates one fresh annotated tag on the exact producer
-commit. The accepted tag grammar is:
-
-- `vMAJOR.MINOR.PATCH` for a stable release;
-- `vMAJOR.MINOR.PATCH-rc.N` for prerelease candidate `N`.
+request; it cannot create the tag or GitHub Release. After that PR is merged,
+`toolchain-publish.yml` creates the annotated tag `vMAJOR.MINOR.PATCH` for the
+version in `version.txt` once the maintainer approves the draft.
 
 The tag is the product version. The `v1` in archive names and numeric schema
 `1` identify separate artifact formats. Before product version 1.0,
 incompatible changes and compatible new capabilities bump the minor version;
-fixes bump the patch version. The workflow rejects leading zeroes and all
-other tag variants before expensive work. Never retarget or reuse a tag. A
-failed candidate requires a fresh prerelease number; a failed stable-tag
-attempt requires a fresh product version and a new reviewed release PR.
+fixes bump the patch version. Never retarget or reuse a tag.
 
 Release inputs include:
 
@@ -141,18 +135,24 @@ Release inputs include:
 - source locks, profiles, producer/packaging code, or release policy.
 
 Documentation-only changes and ordinary `aros-tools` releases do not warrant
-the expensive matrix. A tag push starts the V2 qualification in
-`toolchain-release.yml`; see the
-[compiler and SDK diagnostic](compiler-sdk-ci-v2.md) for the stages and the
-[protected V2 release-start design](release-start-v2.md) for how a release is
-meant to be started.
+the expensive matrix. `toolchain-publish.yml` makes a release from a successful
+`toolchain-compilers-v2.yml` run; see [How a release is
+made](../README.md#how-a-release-is-made). A tag starts no workflow. The
+[protected V2 release-start design](release-start-v2.md) is not in use.
+
+The SDK of a release comes from upstream's `make sdk`, built twice at different
+paths. `upstream-sdk-sources.json` locks the two inputs that the compiler source
+lock lacks. The build may not fetch anything else. The packed SDK differs from
+upstream's Developer directory in two points: genmodule's "generated from"
+comments name their input relative to the source tree, and libtool `.la` files
+are left out.
 
 Manual `workflow_dispatch` runs use the modes `qualify-v2`,
 `qualify-v2-split` and `qualify-v2-full`. `scope=linux-x86_64` and
 `scope=macos-aarch64` select one host tier for the first two modes;
-`scope=full` requires `qualify-v2-full`. Manual runs never publish and cannot
-replace the tag gate. Every failed tag qualification is corrected under a new
-immutable tag, never by retargeting an old tag or replacing assets.
+`scope=full` requires `qualify-v2-full`. These runs never publish. A published
+release is corrected under a new version, never by retargeting its tag or
+replacing assets.
 
 ## Locked CMake C++ consumer contract
 

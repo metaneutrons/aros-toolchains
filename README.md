@@ -63,28 +63,36 @@ enable every host and profile. Each release records its exact assets,
 checksums, SBOMs, and provenance.
 
 Each archive contains the host-native compiler tools (GCC and binutils for the GNU groups), the AROS collector, C++
-runtimes, and a machine-readable manifest. A matching Developer sysroot still
-comes from the AROS build. These archives are not bootable images or complete
-SDKs.
+runtimes, and a machine-readable manifest. The `pc-x86_64` release also has a
+C/C++ SDK (`aros-sdk-*.tar.xz`), built from the same upstream AROS commit. Pass
+its `sdk` directory to the compiler as `--sysroot`. For other targets the
+Developer sysroot still comes from the AROS build. None of these archives is a
+bootable image.
 
 ## How a release is made
 
 [Release Please](https://github.com/googleapis/release-please-action) prepares
 the version and changelog pull request. It never creates a tag or publishes a
-GitHub Release. After review and merge, one new annotated tag on the exact
-producer commit starts the qualification.
+GitHub Release. A release takes two workflow runs on `main`:
 
-Releases are qualified by the V2 path in `toolchain-release.yml` (modes
-`qualify-v2`, `qualify-v2-split` and `qualify-v2-full`), together with
-`toolchain-compilers-v2.yml` and `toolchain-sdk-v2.yml`. The earlier V1
-pipeline (`produce` and `recover` modes) was removed on 2026-12-08. See the
+1. `toolchain-compilers-v2.yml` builds every compiler twice in separate jobs,
+   compares the packages byte for byte and signs the result.
+2. `toolchain-publish.yml`, given the ID of that run, verifies the signature,
+   takes over the packages unchanged, builds the SDK twice with upstream's own
+   `make sdk`, adds the corresponding source and signs everything. With
+   `release` selected it creates a draft for the version in `version.txt`. The
+   job that tags and publishes the draft waits for the maintainer's approval in
+   the `release` environment.
+
+Without `release` the second run checks everything and publishes nothing. The
+compiler artifacts expire after 14 days, so publish within that time. See the
 [compiler and SDK qualification](toolchains/compiler-sdk-ci-v2.md) for the
-stages.
+compiler stages and the separate engine-built SDK qualification.
 
 Stable tags use `vMAJOR.MINOR.PATCH`; candidates use
 `vMAJOR.MINOR.PATCH-rc.N`. Product version `v0.1.0` and artifact schema
-`v1` describe different things. Failed candidates keep their tag and cannot
-be repaired in place. Branch and manual runs are non-publishing diagnostics.
+`v1` describe different things. A published release is immutable; a correction
+needs a new version.
 The GitHub display title is `AROS Toolchains <tag>` (for example,
 `AROS Toolchains v0.1.4`); the title is presentation only and never changes
 the immutable tag, asset names, checksums, or provenance.
@@ -106,7 +114,7 @@ AROS_TEST_V2_SOURCE_ROOT=/absolute/path/to/AROS \
 ```
 
 This offline suite checks producer contracts. It does not run the costly
-compiler matrix; that is reserved for a release tag. Source locks, profiles,
+compiler matrix; that is dispatched before a release. Source locks, profiles,
 and schemas live in [`toolchains/`](toolchains/README.md); workflows and
 contract tests live in [`.github/workflows/`](.github/workflows/ci.yml) and
 [`scripts/toolchain/`](scripts/toolchain/).
