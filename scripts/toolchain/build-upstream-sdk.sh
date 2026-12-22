@@ -120,6 +120,8 @@ find "$sdk" -name '*.la' -delete
 grep -rlIF -- "$source_dir/" "$sdk/include" | tr '\n' '\0' |
     xargs -0 -r sed -i "s|Automatically generated from '$source_dir/|Automatically generated from '|"
 chmod -R u=rwX,go=rX "$sdk"
+# ar records the numeric account that ran the build.
+python3 -I "$scripts/clear-archive-owners.py" "$sdk"
 [[ -z "$(find "$sdk" ! -type f ! -type d ! -type l -print -quit)" ]] ||
     fail 'the SDK contains special files'
 

@@ -74,6 +74,21 @@ class PublishRelease(unittest.TestCase):
         with self.assertRaises(SystemExit):
             collect.check_files(self.root, {"a": record(b"package")})
 
+    def test_archives_do_not_depend_on_the_building_account(self):
+        clear = load("clear-archive-owners").clear_owners
+
+        def archive(owner):
+            names = f"{'//':<48}{6:<10}`\n".encode() + b"a.o/\n\n"
+            member = f"{'/0':<16}{1796656908:<12}{owner:<6}{owner:<6}{100644:<8}{3:<10}`\n".encode()
+            return b"!<arch>\n" + names + member + b"abc\n"
+
+        self.assertNotEqual(archive(1000), archive(1001))
+        self.assertEqual(clear(archive(1000)), archive(0))
+        self.assertEqual(clear(archive(1001)), archive(0))
+        for broken in (b"ELF", archive(0)[:-2], archive(0) + b"x"):
+            with self.assertRaises(ValueError):
+                clear(broken)
+
     def test_build_paths_in_the_sdk_are_found(self):
         check = load("check-upstream-sdk")
         (self.root / "clean.h").write_text("/* from 'rom/exec/exec.conf' */")
