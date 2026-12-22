@@ -46,6 +46,16 @@ class PublishRelease(unittest.TestCase):
         self.assertTrue(fetch.matches(path, record(b"good")))
         self.assertFalse(fetch.matches(path, record(b"evil")))
 
+    def test_sources_have_a_mirror(self):
+        fetch = load("fetch-upstream-sdk-sources")
+        gnu = {"filename": "gmp-6.3.0.tar.bz2", "url": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.bz2"}
+        self.assertEqual(fetch.locations(gnu)[1], "https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.bz2")
+        name = "libssh-0.12.2.tar.xz"
+        prefix = hashlib.blake2b(name.encode()).hexdigest()[:2]
+        self.assertEqual(fetch.locations({"filename": name, "url": f"https://www.libssh.org/{name}"}),
+                         [f"https://www.libssh.org/{name}",
+                          f"https://distfiles.gentoo.org/distfiles/{prefix}/{name}"])
+
     def test_lane_artifact_name_matches_the_compiler_workflow(self):
         collect = load("collect-release-compilers")
         lane = {"group_id": "gnu", "host": "linux-x86_64", "target_profile": "pc-x86_64"}
