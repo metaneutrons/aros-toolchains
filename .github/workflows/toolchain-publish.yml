@@ -101,10 +101,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Servers fail now and then. Every attempt keeps what it fetched; the
+      # script checks cached files against the lock like fetched ones.
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ports
+          key: publish-ports-${{ hashFiles('toolchains/upstream-sdk-sources.json', 'toolchains/gnu-16.2.0.sources.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: publish-ports-${{ hashFiles('toolchains/upstream-sdk-sources.json', 'toolchains/gnu-16.2.0.sources.json') }}-
       - name: Fetch every third-party source by SHA-256
         run: |
           python3 -B scripts/toolchain/fetch-upstream-sdk-sources.py \
             --lock toolchains/upstream-sdk-sources.json --output-dir "$RUNNER_TEMP/ports"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: '!cancelled()'
+        with:
+          path: ${{ runner.temp }}/ports
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: publish-ports
