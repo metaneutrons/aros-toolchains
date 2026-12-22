@@ -14,6 +14,9 @@ import time
 import urllib.request
 
 ATTEMPTS = 4
+# GitHub's runners cannot always reach ftp.gnu.org. The lock's size and SHA-256
+# decide which bytes are accepted, so the host does not matter.
+MIRRORS = {"https://ftp.gnu.org/gnu/": "https://mirrors.kernel.org/gnu/"}
 
 
 def load(repository, lock_path):
@@ -41,11 +44,19 @@ def matches(path, source):
         return hashlib.file_digest(handle, "sha256").hexdigest() == source["sha256"]
 
 
+def locations(url):
+    """The locked URL and its mirror, to be tried in turn."""
+    return [url] + [mirror + url.removeprefix(origin) for origin, mirror in MIRRORS.items()
+                    if url.startswith(origin)]
+
+
 def fetch(path, source):
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
-    request = urllib.request.Request(source["url"], headers={"User-Agent": "aros-toolchains"})
+    urls = locations(source["url"])
     for attempt in range(1, ATTEMPTS + 1):
+        url = urls[(attempt - 1) % len(urls)]
+        request = urllib.request.Request(url, headers={"User-Agent": "aros-toolchains"})
         try:
             with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as out:
                 remaining = source["size"] + 1
@@ -58,7 +69,7 @@ def fetch(path, source):
             problem = "size or SHA-256 differs from the lock"
         except OSError as error:
             problem = str(error)
-        print(f"{path.name}: attempt {attempt}: {problem}", file=sys.stderr)
+        print(f"{url}: attempt {attempt}: {problem}", file=sys.stderr)
         partial.unlink(missing_ok=True)
         if attempt < ATTEMPTS:
             time.sleep(5 * attempt)
