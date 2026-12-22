@@ -25,9 +25,6 @@ on:
         description: qualify-v2 and qualify-v2-split only - exact plan group ID; omit for all compiler groups
         required: false
         type: string
-  push:
-    tags:
-      - v*
 
 permissions:
   contents: read

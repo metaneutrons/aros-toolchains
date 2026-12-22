@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Tests of the scripts behind toolchain-publish.yml."""
+
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOLCHAIN = Path(__file__).resolve().parents[1]
+ROOT = TOOLCHAIN.parents[1]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), TOOLCHAIN / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def record(data):
+    return {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+
+
+class PublishRelease(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def test_source_lock_names_every_compiler_source_once(self):
+        fetch = load("fetch-upstream-sdk-sources")
+        entries = fetch.load(ROOT, ROOT / "toolchains/upstream-sdk-sources.json")
+        compiler = json.loads((ROOT / "toolchains/gnu-16.2.0.sources.json").read_text())
+        self.assertEqual(len(entries), len(compiler["sources"]) + 2)
+        self.assertIn(Path("codesets/6.22.tar.gz"), entries)
+        self.assertIn(Path("UnicodeData.txt"), entries)
+
+    def test_changed_source_is_not_accepted(self):
+        fetch = load("fetch-upstream-sdk-sources")
+        path = self.root / "source"
+        path.write_bytes(b"good")
+        self.assertTrue(fetch.matches(path, record(b"good")))
+        self.assertFalse(fetch.matches(path, record(b"evil")))
+
+    def test_lane_artifact_name_matches_the_compiler_workflow(self):
+        collect = load("collect-release-compilers")
+        lane = {"group_id": "gnu", "host": "linux-x86_64", "target_profile": "pc-x86_64"}
+        # Artifact of run 50667482041.
+        self.assertEqual(
+            collect.lane_artifact(lane, 50667482041, 1),
+            "native-v2-26d447f25a97b9048373cecf3fbb2a8b19c8e7e28a193a260b9524995b4df9e9-50667482041-1")
+
+    def test_package_must_match_its_signed_record_exactly(self):
+        collect = load("collect-release-compilers")
+        (self.root / "a").write_bytes(b"package")
+        collect.check_files(self.root, {"a": record(b"package")})
+        with self.assertRaises(SystemExit):
+            collect.check_files(self.root, {"a": record(b"changed")})
+        (self.root / "extra").write_bytes(b"")
+        with self.assertRaises(SystemExit):
+            collect.check_files(self.root, {"a": record(b"package")})
+
+    def test_build_paths_in_the_sdk_are_found(self):
+        check = load("check-upstream-sdk")
+        (self.root / "clean.h").write_text("/* from 'rom/exec/exec.conf' */")
+        self.assertEqual(check.build_paths(self.root, ["/build/work"]), [])
+        (self.root / "lib.a").write_bytes(b"\0/build/work/source.c\0")
+        (self.root / "link").symlink_to("/build/work/lib.a")
+        self.assertEqual(len(check.build_paths(self.root, ["/build/work"])), 2)
+
+    def write_index(self, sdk_commit):
+        release = self.root / "release"
+        release.mkdir()
+        packages = {}
+        for name in ("compiler.tar.xz", "aros-sdk-x.tar.xz", "aros-toolchains-v1.2.3-sources.tar.xz"):
+            data = name.encode()
+            (release / name).write_bytes(data)
+            packages[name] = {"archive": name, "sha256": record(data)["sha256"], "bytes": len(data)}
+        (release / "aros-sdk-x.json").write_text(json.dumps(packages["aros-sdk-x.tar.xz"] | {
+            "archive_root": "sdk", "target": "pc-x86_64", "target_triple": "x86_64-aros",
+            "source_commit": sdk_commit}))
+        compilers = self.root / "compilers.json"
+        compilers.write_text(json.dumps({
+            "run_id": 1, "run_attempt": 1, "producer_commit": "a" * 40, "tools_commit": "b" * 40,
+            "source_commit": "c" * 40, "packages": [packages["compiler.tar.xz"] | {
+                "archive_root": "toolchain", "host": "linux-x86_64", "profile": "pc-x86_64"}]}))
+        return release, subprocess.run(
+            [sys.executable, "-B", str(TOOLCHAIN / "write-release-index.py"), "--tag", "v1.2.3",
+             "--compilers", str(compilers), "--release-dir", str(release),
+             "--notes", str(self.root / "notes.md")], capture_output=True, text=True, check=False)
+
+    def test_index_and_checksums_cover_every_file(self):
+        release, result = self.write_index("c" * 40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        index = json.loads((release / "release-index.json").read_text())
+        self.assertEqual(index["upstream"]["commit"], "c" * 40)
+        self.assertEqual(index["sources"]["archive_root"], "aros-toolchains-v1.2.3-sources")
+        listed = {line.split("  ")[1] for line in (release / "SHA256SUMS").read_text().splitlines()}
+        self.assertEqual(listed, {path.name for path in release.iterdir()} - {"SHA256SUMS"})
+
+    def test_index_refuses_an_sdk_from_another_commit(self):
+        _, result = self.write_index("d" * 40)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("different AROS commits", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

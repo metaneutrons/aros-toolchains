@@ -84,8 +84,16 @@ if (
     or "git tag " in release_please
 ):
     fail("Release Please must prepare repository-scoped version PRs only")
-if "      - v*" not in workflow:
-    fail("only canonical SemVer tag candidates may reach the release workflow")
+if "\n  push:\n" in workflow:
+    fail("a tag must not start the non-publishing qualification")
+publish = (source_root / ".github/workflows/toolchain-publish.yml").read_text(encoding="utf-8")
+draft_job, publish_job = publish.split("\n  publish:\n")
+if (
+    "    environment: release\n" not in publish_job
+    or "draft=false" in draft_job
+    or "--draft " not in draft_job
+):
+    fail("a release may only leave the draft state in the approved publish job")
 if (source_root / "version.txt").read_text(encoding="utf-8").strip() != json.loads(
     (source_root / ".release-please-manifest.json").read_text(encoding="utf-8")
 )["."]:
@@ -132,6 +140,7 @@ provenance_verifier="$source_root/scripts/toolchain/verify-provenance-attestatio
 bash -n "$provenance_verifier"
 bash "$source_root/scripts/toolchain/tests/test-provenance-run-attempt.sh"
 bash "$source_root/scripts/toolchain/tests/test-provenance-subject-manifest.sh"
+python3 -B "$source_root/scripts/toolchain/tests/test-publish-release.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-artifact-origin.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-origin-retention-workflow.py"
 python3 -B "$source_root/scripts/toolchain/tests/test-artifact-origin-source.py"

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Fetch every locked third-party source of the compilers and the SDK.
+
+The result is the directory that upstream's build expects in
+--with-portssources, so the build finds each archive and downloads nothing.
+"""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+import time
+import urllib.request
+
+ATTEMPTS = 4
+
+
+def load(repository, lock_path):
+    lock = json.loads(lock_path.read_text())
+    if lock["schema"] != "aros-upstream-sdk-sources-v1":
+        sys.exit("error: unsupported SDK source lock")
+    compiler = json.loads((repository / lock["compiler_source_lock"]).read_text())
+    directories = lock["directories"]
+    entries = {}
+    for source in compiler["sources"] + lock["sources"]:
+        relative = Path(directories.get(source["filename"], ""), source["filename"])
+        if relative.is_absolute() or ".." in relative.parts or relative in entries:
+            sys.exit(f"error: unsafe or duplicate source {relative}")
+        entries[relative] = source
+    unknown = set(directories) - {path.name for path in entries}
+    if unknown:
+        sys.exit(f"error: directories name unlocked sources: {sorted(unknown)}")
+    return entries
+
+
+def matches(path, source):
+    if not path.is_file() or path.stat().st_size != source["size"]:
+        return False
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest() == source["sha256"]
+
+
+def fetch(path, source):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    request = urllib.request.Request(source["url"], headers={"User-Agent": "aros-toolchains"})
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as out:
+                remaining = source["size"] + 1
+                while remaining and (block := response.read(min(1 << 20, remaining))):
+                    out.write(block)
+                    remaining -= len(block)
+            if matches(partial, source):
+                partial.rename(path)
+                return
+            problem = "size or SHA-256 differs from the lock"
+        except OSError as error:
+            problem = str(error)
+        print(f"{path.name}: attempt {attempt}: {problem}", file=sys.stderr)
+        partial.unlink(missing_ok=True)
+        if attempt < ATTEMPTS:
+            time.sleep(5 * attempt)
+    sys.exit(f"error: cannot fetch {source['url']}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lock", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    options = parser.parse_args()
+    repository = Path(__file__).resolve().parents[2]
+    for relative, source in sorted(load(repository, options.lock).items()):
+        path = options.output_dir / relative
+        if not matches(path, source):
+            fetch(path, source)
+        print(f"{source['sha256']}  {relative}")
+
+
+if __name__ == "__main__":
+    main()
