@@ -54,6 +54,20 @@ def extract(archive, members, output):
     fail(f"{archive.name} lacks {sorted(missing)}")
 
 
+def patches(source, checkout):
+    """The AROS patches of a source, by the rule that names them after its archive.
+
+    The compiler source lock holds one patch per source; a port may have more.
+    """
+    stem = source["filename"].partition(".tar.")[0]
+    found = {path.relative_to(checkout).as_posix() for path in checkout.rglob("*.diff")
+             if path.name.startswith(f"{stem}-")}
+    locked = source.get("patch")
+    if locked and locked not in found:
+        fail(f"the AROS checkout lacks {locked}")
+    return sorted(found)
+
+
 def readme(rows, commit, date):
     lines = [
         "# Licences of the third-party code in this SDK",
@@ -65,11 +79,11 @@ def readme(rows, commit, date):
         "|---|---|---|---|",
     ]
     for source in rows:
-        patch = f"`{source['patch']}`" if source.get("patch") else "not changed"
+        patch = ", ".join(f"`{name}`" for name in source["patches"]) or "not changed"
         lines.append(f"| `{source['component']}/` | {source['version']} | <{source['url']}> | {patch} |")
     lines += [
         "",
-        "Where the last column names a patch, the source was modified for AROS before it was",
+        "Where the last column names patches, the source was modified for AROS before it was",
         f"built. The patches are files of aros-development-team/AROS at commit `{commit}`",
         f"({date}).",
         "",
@@ -91,11 +105,8 @@ def main():
     options.output_dir.mkdir()
     rows = []
     for path, source, members in load_sources(Path(__file__).resolve().parents[2], options.lock):
-        patch = source.get("patch")
-        if patch and not (options.source_dir / patch).is_file():
-            fail(f"the AROS checkout lacks {patch}")
         extract(options.ports_dir / path, members, options.output_dir / source["component"])
-        rows.append(source)
+        rows.append({**source, "patches": patches(source, options.source_dir)})
     rows.sort(key=lambda source: source["component"])
     (options.output_dir / "README.md").write_text(readme(rows, options.source_commit, options.source_date))
 

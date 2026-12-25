@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Pure preparation policy tests; native source verification remains separate."""
 import copy
-import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -47,7 +46,6 @@ class PreparationPolicyTests(unittest.TestCase):
         expected = {"gnu": {"pc-x86_64", "rpi-aarch64", "rv32-esp32p4"},
                     "gnu-arm": {"arm-raspi"}}
         self.assertEqual(set(groups), set(expected))
-        overlays = {}
         for selection in self.committed()["groups"]:
             name = selection["id"]
             group = groups[name]
@@ -59,14 +57,9 @@ class PreparationPolicyTests(unittest.TestCase):
             needs_softfloat = name == "gnu-arm"
             self.assertEqual(any(row["component"] == "softfloat" for row in sources),
                              needs_softfloat)
-            raw = (ROOT / group["source_overlay"]).read_bytes()
-            self.assertEqual(hashlib.sha256(raw).hexdigest(), group["source_overlay_sha256"])
-            overlays[name] = json.loads(raw)["entries"]
-            ids = ["host-cc-name"]
-            if needs_softfloat:
-                ids.append("softfloat-source-cache")
-            self.assertEqual([entry["id"] for entry in overlays[name]], ids)
-        self.assertEqual(overlays["gnu"], overlays["gnu-arm"][:-1])
+            # Upstream carries every fix the builds need, so no overlay is bound.
+            self.assertNotIn("source_overlay", group)
+            self.assertNotIn("source_overlay_sha256", group)
 
     def test_fixture_selection_with_one_sdk_is_structurally_valid(self):
         selected = MODULE.validate_selection(self.selection())

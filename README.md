@@ -20,7 +20,7 @@ source code.
 
 | Component | Responsibility |
 | --- | --- |
-| [Upstream AROS](https://github.com/aros-development-team/AROS) | Supplies the operating-system source and build rules, used unmodified at an exact commit. Fixes that upstream has not merged yet are applied from a digest-bound source overlay to a private copy. |
+| [Upstream AROS](https://github.com/aros-development-team/AROS) | Supplies the operating-system source and build rules, used unmodified at an exact commit. A fix that upstream has not merged yet can be applied from a digest-bound source overlay to a private copy; none is in use at the moment. |
 | [`aros-tools`](https://github.com/metaneutrons/aros-tools) | Supplies the `aros` command to build, install, and verify a toolchain. |
 | **This repository** | Pins the producer inputs, runs independent build and compatibility checks, and publishes measured archives. |
 
