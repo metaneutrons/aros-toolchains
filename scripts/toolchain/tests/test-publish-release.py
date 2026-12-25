@@ -129,12 +129,26 @@ class PublishRelease(unittest.TestCase):
                 licenses.extract(archive, members, self.root / f"bad{number}")
 
     def test_licence_readme_names_the_patched_sources(self):
-        rows = [{"component": "a", "version": "1", "url": "https://example.org/a", "patch": "x/a.diff"},
-                {"component": "b", "version": "2", "url": "https://example.org/b"}]
+        rows = [{"component": "a", "version": "1", "url": "https://example.org/a",
+                 "patches": ["x/a-1.diff", "x/a-2.diff"]},
+                {"component": "b", "version": "2", "url": "https://example.org/b", "patches": []}]
         text = load("write-sdk-licenses").readme(rows, "c" * 40, "2026-12-07")
-        self.assertIn("| `a/` | 1 | <https://example.org/a> | `x/a.diff` |", text)
+        self.assertIn("| `a/` | 1 | <https://example.org/a> | `x/a-1.diff`, `x/a-2.diff` |", text)
         self.assertIn("| `b/` | 2 | <https://example.org/b> | not changed |", text)
         self.assertIn(f"commit `{'c' * 40}`\n(2026-12-07)", text)
+
+    def test_every_patch_of_a_source_is_found_in_the_checkout(self):
+        licenses = load("write-sdk-licenses")
+        ports = self.root / "libs/x"
+        ports.mkdir(parents=True)
+        for name in ("x-1-aros-b.diff", "x-1-aros-a.diff", "x-10-aros.diff", "xy-1-aros.diff"):
+            (ports / name).touch()
+        source = {"filename": "x-1.tar.xz"}
+        expected = ["libs/x/x-1-aros-a.diff", "libs/x/x-1-aros-b.diff"]
+        self.assertEqual(licenses.patches(source, self.root), expected)
+        self.assertEqual(licenses.patches(source | {"patch": expected[0]}, self.root), expected)
+        with self.assertRaises(SystemExit):
+            licenses.patches(source | {"patch": "libs/x/x-1-missing.diff"}, self.root)
 
     def write_index(self, sdk_commit):
         release = self.root / "release"

@@ -22,16 +22,14 @@ commit; the checkout is never modified.
    must cover the complete native compiler plan before scheduling starts. Its
    retained selection is metadata only, not package or release qualification.
    The selected source is upstream AROS
-   `f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea`. Upstream carries no
+   `ffe26671f127fddef6e1b47122d8489c082bc54f`. Upstream carries no
    source-owned CI contracts, GNU recipe regression scripts or SDK exporters,
    so preparation runs no source preflight; host prerequisites come from the
-   producer's `scripts/ci/install-build-prerequisites.sh`. Both GNU groups apply the
-   host compiler fix to a private checkout. The executor binds the exact
-   overlay for each group. Each overlay entry points at the upstream pull request that
-   should make it unnecessary (`source-overlays/overlays.toml`). The selection
+   producer's `scripts/ci/install-build-prerequisites.sh`. Both GNU groups
+   build the unmodified commit; no source overlay is bound. The selection
    lists no SDK products yet, so the run qualifies compilers only; SDK
    generation from upstream follows separately. The tools commit is the
-   `aros-tools` 0.6.25 release commit, whose producer contract builds
+   `aros-tools` 0.6.26 release commit, whose producer contract builds
    upstream's `crosstools` target. The LLVM group is not selected until the
    LLVM family returns. No new diagnostic run is automatically authorized by
    updating this pin.
@@ -103,14 +101,14 @@ errors; they are not execution receipts or release evidence.
 
 The `gnu` group selects `pc-x86_64`, `rpi-aarch64` and `rv32-esp32p4`.
 The `gnu-arm` group selects `arm-raspi` on the same hosts. Its AEABI library
-requires SoftFloat 3e. Only this group binds the additional source and the
-source-cache patch. Each lane must consume its complete source lock.
+requires SoftFloat 3e. Only this group binds the additional source.
+Each lane must consume its complete source lock.
 Every compiler lane is built
 twice for A/B comparison. The selection has no SDK candidates. The scheduler does not hardcode those counts. With no SDK lanes,
 the `v2-sdk` job is skipped instead of starting an empty matrix.
 
-Compiler production uses the selected clean upstream AROS revision plus the
-digest-bound source overlay. SDK identities separately bind the source commit/tree, engine-free content,
+Compiler production uses the selected clean upstream AROS revision without
+a source overlay. SDK identities separately bind the source commit/tree, engine-free content,
 sealed contract, ABI and explicitly selected reproducibility epoch.
 
 ## Safety and remaining release work

@@ -4,7 +4,7 @@
     {
       "group_id": "gnu",
       "source_lock_sha256": "d514ea77a10c6d8e2e8cfcf3aa337cab9fcd3e42d7073661d2353b9f10bfdb4d",
-      "profiles_sha256": "5da2169e2b507ca30f8afc6e02636816151f921ea40f77ffda4f4456b68df49b",
+      "profiles_sha256": "bc02b422ca6481d919521ae7404c65592338cf4f3a52e1f280b98aeff7867243",
       "profiles": {
         "pc-x86_64": [
           "aros-collector-tools.json",
@@ -98,7 +98,7 @@
     {
       "group_id": "gnu-arm",
       "source_lock_sha256": "b22b4556db27684a2f8f2a2e6393aef0beff0b66e3c8e08d96708067b516dc37",
-      "profiles_sha256": "92422a9cf5f2511fb92dcd58c84dc2b4c25a8779c55ecc825aa8b401a0d1b482",
+      "profiles_sha256": "bf6f84b2b2e14fa0643a364b979d54128b72ba707a415ad9a11d753872cefe59",
       "profiles": {
         "arm-raspi": [
           "arm-aros-ar",
