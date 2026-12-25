@@ -3,10 +3,12 @@
 
 import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -96,6 +98,43 @@ class PublishRelease(unittest.TestCase):
         (self.root / "lib.a").write_bytes(b"\0/build/work/source.c\0")
         (self.root / "link").symlink_to("/build/work/lib.a")
         self.assertEqual(len(check.build_paths(self.root, ["/build/work"])), 2)
+
+    def test_every_locked_source_has_licences_or_is_not_in_the_sdk(self):
+        licenses = load("write-sdk-licenses")
+        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json")
+        self.assertIn("gcc", {source["component"] for _, source, _ in rows})
+        lock = json.loads((ROOT / "toolchains/upstream-sdk-sources.json").read_text())
+        for change in (lambda: lock["licenses"].popitem(), lambda: lock["not_in_sdk"].append("other.tar.gz")):
+            change()
+            changed = self.root / "lock.json"
+            changed.write_text(json.dumps(lock))
+            with self.assertRaises(SystemExit):
+                licenses.load_sources(ROOT, changed)
+
+    def test_licences_come_from_the_archive_and_none_may_be_missing(self):
+        licenses = load("write-sdk-licenses")
+        archive = self.root / "x-1.tar.gz"
+        with tarfile.open(archive, "w:gz") as output:
+            for name, data in (("x-1/LICENSE", b"terms"), ("x-1/EMPTY", b"")):
+                entry = tarfile.TarInfo(name)
+                entry.size = len(data)
+                output.addfile(entry, io.BytesIO(data))
+            link = tarfile.TarInfo("x-1/LINK")
+            link.type, link.linkname = tarfile.SYMTYPE, "LICENSE"
+            output.addfile(link)
+        licenses.extract(archive, ["x-1/LICENSE"], self.root / "good")
+        self.assertEqual((self.root / "good/LICENSE").read_bytes(), b"terms")
+        for number, members in enumerate((["x-1/COPYING"], ["x-1/EMPTY"], ["x-1/LINK"], [])):
+            with self.assertRaises(SystemExit):
+                licenses.extract(archive, members, self.root / f"bad{number}")
+
+    def test_licence_readme_names_the_patched_sources(self):
+        rows = [{"component": "a", "version": "1", "url": "https://example.org/a", "patch": "x/a.diff"},
+                {"component": "b", "version": "2", "url": "https://example.org/b"}]
+        text = load("write-sdk-licenses").readme(rows, "c" * 40, "2026-12-07")
+        self.assertIn("| `a/` | 1 | <https://example.org/a> | `x/a.diff` |", text)
+        self.assertIn("| `b/` | 2 | <https://example.org/b> | not changed |", text)
+        self.assertIn(f"commit `{'c' * 40}`\n(2026-12-07)", text)
 
     def write_index(self, sdk_commit):
         release = self.root / "release"

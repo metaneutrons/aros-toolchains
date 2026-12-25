@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Put the licences of the third-party code in an SDK into its licenses/ directory.
+
+The files come from the locked source archives. `licenses` in the SDK source
+lock names them; a source without any must be listed in `not_in_sdk`. The
+README says which sources AROS patches before it builds them.
+"""
+
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import tarfile
+
+
+def fail(message):
+    raise SystemExit(f"error: {message}")
+
+
+def load_sources(repository, lock_path):
+    """The locked sources that end up in the SDK, as (path, source, members)."""
+    script = Path(__file__).with_name("fetch-upstream-sdk-sources.py")
+    spec = importlib.util.spec_from_file_location("fetch_upstream_sdk_sources", script)
+    fetch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fetch)
+    lock = json.loads(lock_path.read_text())
+    licenses, absent = lock["licenses"], lock["not_in_sdk"]
+    entries = {path.name: (path, source) for path, source in fetch.load(repository, lock_path).items()}
+    if set(licenses) & set(absent):
+        fail("a source both has licences and is not in the SDK")
+    if set(licenses) | set(absent) != set(entries):
+        fail(f"licences do not match the locked sources: {sorted(set(licenses) ^ set(absent) ^ set(entries))}")
+    return [(*entries[name], members) for name, members in licenses.items()]
+
+
+def extract(archive, members, output):
+    names = [Path(member).name for member in members]
+    if not members or len(set(names)) != len(names):
+        fail(f"{archive.name}: no licence files or two of the same name")
+    output.mkdir()
+    missing = set(members)
+    with tarfile.open(archive) as source:
+        for entry in source:
+            if entry.name not in missing:
+                continue
+            if not entry.isfile() or not entry.size:
+                fail(f"{archive.name}: {entry.name} is not a regular file with content")
+            with (output / Path(entry.name).name).open("wb") as target:
+                shutil.copyfileobj(source.extractfile(entry), target)
+            missing.remove(entry.name)
+            if not missing:
+                return
+    fail(f"{archive.name} lacks {sorted(missing)}")
+
+
+def readme(rows, commit, date):
+    lines = [
+        "# Licences of the third-party code in this SDK",
+        "",
+        "AROS itself: see `LICENSE`, `LEGAL` and `ACKNOWLEDGEMENTS` one directory up. `LEGAL`",
+        "lists the parts of AROS that are under another licence.",
+        "",
+        "| Directory | Version | Source archive | Changed by |",
+        "|---|---|---|---|",
+    ]
+    for source in rows:
+        patch = f"`{source['patch']}`" if source.get("patch") else "not changed"
+        lines.append(f"| `{source['component']}/` | {source['version']} | <{source['url']}> | {patch} |")
+    lines += [
+        "",
+        "Where the last column names a patch, the source was modified for AROS before it was",
+        f"built. The patches are files of aros-development-team/AROS at commit `{commit}`",
+        f"({date}).",
+        "",
+        "The release that contains this SDK also has the complete source, including the patches.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lock", type=Path, required=True)
+    parser.add_argument("--ports-dir", type=Path, required=True)
+    parser.add_argument("--source-dir", type=Path, required=True)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--source-date", required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    options = parser.parse_args()
+    options.output_dir.mkdir()
+    rows = []
+    for path, source, members in load_sources(Path(__file__).resolve().parents[2], options.lock):
+        patch = source.get("patch")
+        if patch and not (options.source_dir / patch).is_file():
+            fail(f"the AROS checkout lacks {patch}")
+        extract(options.ports_dir / path, members, options.output_dir / source["component"])
+        rows.append(source)
+    rows.sort(key=lambda source: source["component"])
+    (options.output_dir / "README.md").write_text(readme(rows, options.source_commit, options.source_date))
+
+
+if __name__ == "__main__":
+    main()

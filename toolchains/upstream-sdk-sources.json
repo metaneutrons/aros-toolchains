@@ -5,6 +5,82 @@
     "6.22.tar.gz": "codesets",
     "v2.12.0.tar.gz": "utf8proc"
   },
+  "licenses": {
+    "gcc-16.2.0.tar.xz": [
+      "gcc-16.2.0/COPYING3",
+      "gcc-16.2.0/COPYING.RUNTIME"
+    ],
+    "6.22.tar.gz": [
+      "libcodesets-6.22/COPYING"
+    ],
+    "acpica-unix-20260930.tar.gz": [
+      "acpica-unix-20260930/LICENSE.BSD-3-Clause",
+      "acpica-unix-20260930/LICENSE.GPL-2.0-only"
+    ],
+    "boost_1_92_0.tar.gz": [
+      "boost_1_92_0/LICENSE_1_0.txt"
+    ],
+    "bzip2-1.0.8.tar.gz": [
+      "bzip2-1.0.8/LICENSE"
+    ],
+    "expat-2.10.0.tar.bz2": [
+      "expat-2.10.0/COPYING"
+    ],
+    "freetype-2.15.0.tar.xz": [
+      "freetype-2.15.0/LICENSE.TXT",
+      "freetype-2.15.0/docs/FTL.TXT",
+      "freetype-2.15.0/docs/GPLv2.TXT"
+    ],
+    "glu-9.0.3.tar.xz": [
+      "glu-9.0.3/include/GL/glu.h"
+    ],
+    "jpegsrc.v9f.tar.gz": [
+      "jpeg-9f/README"
+    ],
+    "libpng-1.6.59.tar.gz": [
+      "libpng-1.6.59/LICENSE"
+    ],
+    "libssh-0.12.2.tar.xz": [
+      "libssh-0.12.2/COPYING"
+    ],
+    "mbedtls-3.6.7.tar.bz2": [
+      "mbedtls-3.6.7/LICENSE"
+    ],
+    "mesa-26.3.0.tar.xz": [
+      "mesa-26.3.0/docs/license.rst",
+      "mesa-26.3.0/licenses/Apache-2.0",
+      "mesa-26.3.0/licenses/BSL-1.0",
+      "mesa-26.3.0/licenses/MIT",
+      "mesa-26.3.0/licenses/SGI-B-2.0"
+    ],
+    "tiff-4.7.2.tar.xz": [
+      "tiff-4.7.2/LICENSE.md"
+    ],
+    "v2.12.0.tar.gz": [
+      "utf8proc-2.12.0/LICENSE.md"
+    ],
+    "xz-5.8.4.tar.gz": [
+      "xz-5.8.4/COPYING",
+      "xz-5.8.4/COPYING.0BSD"
+    ],
+    "zlib.tar.gz": [
+      "LICENSE"
+    ],
+    "zstd-1.6.0.tar.gz": [
+      "zstd-1.6.0/LICENSE",
+      "zstd-1.6.0/COPYING"
+    ]
+  },
+  "not_in_sdk": [
+    "binutils-2.47.tar.bz2",
+    "gmp-6.3.0.tar.bz2",
+    "isl-0.27.tar.bz2",
+    "mpc-1.4.1.tar.xz",
+    "mpfr-4.2.2.tar.bz2",
+    "zstd-1.5.7.tar.gz",
+    "SpecialCasing.txt",
+    "UnicodeData.txt"
+  ],
   "sources": [
     {
       "filename": "SpecialCasing.txt",
