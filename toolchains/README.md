@@ -147,6 +147,12 @@ upstream's Developer directory in two points: genmodule's "generated from"
 comments name their input relative to the source tree, and libtool `.la` files
 are left out.
 
+The SDK also gets AROS's own licence files and, in `licenses/`, those of the
+third-party code. `licenses` in `upstream-sdk-sources.json` names the files in
+each source archive; a source that does not reach the SDK is listed in
+`not_in_sdk`. A new or renamed source fails the build until it is in one of
+them. `licenses/README.md` also says which sources AROS patches.
+
 Manual `workflow_dispatch` runs use the modes `qualify-v2`,
 `qualify-v2-split` and `qualify-v2-full`. `scope=linux-x86_64` and
 `scope=macos-aarch64` select one host tier for the first two modes;

@@ -112,7 +112,11 @@ mkdir -p "$sdk"
 for part in include lib lib32; do
     [[ ! -d "$developer/$part" ]] || cp -a "$developer/$part" "$sdk/$part"
 done
-cp "$source_dir/LICENSE" "$source_dir/ACKNOWLEDGEMENTS" "$sdk/"
+cp "$source_dir/LICENSE" "$source_dir/LICENSE.Author" "$source_dir/LICENSE.GPL" \
+    "$source_dir/LICENSE.LGPL" "$source_dir/LEGAL" "$source_dir/ACKNOWLEDGEMENTS" "$sdk/"
+python3 -I "$scripts/write-sdk-licenses.py" --lock "$scripts/../../toolchains/upstream-sdk-sources.json" \
+    --ports-dir "$ports_dir" --source-dir "$source_dir" --source-commit "$source_commit" \
+    --source-date "$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d)" --output-dir "$sdk/licenses"
 # genmodule names its input by absolute path in a comment of each generated
 # header; name it relative to the source tree. Libtool archives only describe
 # the build directory and are of no use in a relocatable SDK.
