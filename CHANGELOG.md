@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/metaneutrons/aros-toolchains/compare/v0.2.0...v0.2.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **release:** add third-party licences and a change notice to the SDK ([#199](https://github.com/metaneutrons/aros-toolchains/issues/199)) ([91522be](https://github.com/metaneutrons/aros-toolchains/commit/91522be4862d83062670b41507b0f4e5eefd77bf))
+
 ## [0.2.0](https://github.com/metaneutrons/aros-toolchains/compare/v0.1.4...v0.2.0) (2026-12-22)
 
 
