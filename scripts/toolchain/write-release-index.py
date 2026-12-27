@@ -42,7 +42,8 @@ def main():
                          ("run_id", "run_attempt", "producer_commit", "tools_commit")},
         "compilers": compilers["packages"],
         "sdks": [{key: sdk[key] for key in
-                  ("archive", "archive_root", "target", "target_triple", "sha256", "bytes")} for sdk in sdks],
+                  ("archive", "archive_root", "target", "target_triple", "compiler_flags",
+                   "sha256", "bytes")} for sdk in sdks],
         "sources": sources,
     }
     (root / "release-index.json").write_text(json.dumps(index, indent=2) + "\n")
@@ -57,7 +58,8 @@ GNU cross compilers (GCC 16.2.0, binutils 2.47) and a C/C++ SDK for AROS, built 
 
 - **Compilers** for {', '.join(profiles)} on {', '.join(hosts)}. Each package was built twice, byte-identical.
 - **SDK** for {', '.join(sdk['target'] for sdk in sdks)}, built twice with upstream's `make sdk`, byte-identical. \
-C and C++ programs link against it in place and after a move.
+C and C++ programs link against it in place and after a move. \
+Compile with the target options that `release-index.json` lists as `compiler_flags`.
 - **Corresponding source** in `{sources['archive']}`.
 
 `release-index.json` lists every archive with its size and SHA-256. Verify a download with

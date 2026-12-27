@@ -141,7 +141,7 @@ made](../README.md#how-a-release-is-made). A tag starts no workflow. The
 [protected V2 release-start design](release-start-v2.md) is not in use.
 
 The SDK of a release comes from upstream's `make sdk`, built twice at different
-paths. `upstream-sdk-sources.json` locks the two inputs that the compiler source
+paths. `upstream-sdk-sources.json` locks the three inputs that the compiler source
 lock lacks. The build may not fetch anything else. The packed SDK differs from
 upstream's Developer directory in two points: genmodule's "generated from"
 comments name their input relative to the source tree, and libtool `.la` files
@@ -150,7 +150,7 @@ are left out.
 The SDK also gets AROS's own licence files and, in `licenses/`, those of the
 third-party code. `licenses` in `upstream-sdk-sources.json` names the files in
 each source archive; a source that does not reach the SDK is listed in
-`not_in_sdk`. A new or renamed source fails the build until it is in one of
+`not_in_sdk`, one that only some targets use in `only_in_sdk`. A new or renamed source fails the build until it is in one of
 them. `licenses/README.md` also says which sources AROS patches.
 
 Manual `workflow_dispatch` runs use the modes `qualify-v2`,

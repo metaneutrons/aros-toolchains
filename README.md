@@ -56,18 +56,26 @@ an Actions artifact is not a substitute for the checkout's lock.
 
 ## Release matrix
 
-macOS Intel and RISC-V are not release targets. Releases are qualified for
+macOS Intel is not a release host. Releases are qualified for
 Linux x86-64, Linux AArch64 and macOS AArch64 hosts. The published index and
 consumer lock determine actual availability; a checkout does not necessarily
 enable every host and profile. Each release records its exact assets,
 checksums, SBOMs, and provenance.
 
 Each archive contains the host-native compiler tools (GCC and binutils for the GNU groups), the AROS collector, C++
-runtimes, and a machine-readable manifest. The `pc-x86_64` release also has a
-C/C++ SDK (`aros-sdk-*.tar.xz`), built from the same upstream AROS commit. Pass
-its `sdk` directory to the compiler as `--sysroot`. For other targets the
-Developer sysroot still comes from the AROS build. None of these archives is a
-bootable image.
+runtimes, and a machine-readable manifest. Every target also has a C/C++ SDK
+(`aros-sdk-*.tar.xz`), built from the same upstream AROS commit. Pass its `sdk`
+directory to the compiler as `--sysroot`, together with the options that
+`release-index.json` lists as `compiler_flags` for that SDK. AROS itself is built
+with them; the 32-bit ARM compiler defaults to another float ABI and does not
+link without them. None of these archives is a bootable image.
+
+| Compiler package | SDK | Triple |
+|---|---|---|
+| `pc-x86_64` | `pc-x86_64` | `x86_64-aros` |
+| `rpi-aarch64` | `raspi-aarch64` | `aarch64-aros` |
+| `arm-raspi` | `raspi-armhf` | `arm-aros` |
+| `rv32-esp32p4` | `esp32p4-riscv` | `riscv-aros` |
 
 ## How a release is made
 
@@ -78,7 +86,7 @@ GitHub Release. A release takes two workflow runs on `main`:
 1. `toolchain-compilers-v2.yml` builds every compiler twice in separate jobs,
    compares the packages byte for byte and signs the result.
 2. `toolchain-publish.yml`, given the ID of that run, verifies the signature,
-   takes over the packages unchanged, builds the SDK twice with upstream's own
+   takes over the packages unchanged, builds every SDK twice with upstream's own
    `make sdk`, adds the corresponding source and signs everything. With
    `release` selected it creates a draft for the version in `version.txt`. The
    job that tags and publishes the draft waits for the maintainer's approval in

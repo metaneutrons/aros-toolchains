@@ -1,6 +1,6 @@
 # Publish one release from a successful compiler qualification run.
 #
-# The compiler packages are taken over byte for byte. The pc-x86_64 SDK is
+# The compiler packages are taken over byte for byte. The SDK of every target is
 # built twice from the same upstream AROS commit with upstream's `make sdk`.
 # The draft is complete and signed before anybody approves the publication.
 name: Publish toolchain release
@@ -27,8 +27,6 @@ concurrency:
 
 env:
   COMPILER_RUN_ID: ${{ inputs.compiler_run_id }}
-  SDK_PROFILE: pc-x86_64
-  SDK_TRIPLE: x86_64-aros
   GCC_VERSION: 16.2.0
   BINUTILS_VERSION: '2.47'
 
@@ -46,8 +44,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       source_commit: ${{ steps.compiler.outputs.source_commit }}
       tools_commit: ${{ steps.compiler.outputs.tools_commit }}
-      compiler_sha256: ${{ steps.compiler.outputs.compiler_sha256 }}
-      compiler_archive: ${{ steps.compiler.outputs.compiler_archive }}
+      compilers: ${{ steps.compiler.outputs.compilers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,18 +68,17 @@ jobs:
           fi
           printf 'tag=v%s\n' "$version" >> "$GITHUB_OUTPUT"
       - id: compiler
-        name: Verify the compiler run and collect the SDK's compiler
+        name: Verify the compiler run and collect the SDKs' compilers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 -B scripts/toolchain/collect-release-compilers.py \
             --repository "$GITHUB_REPOSITORY" --run-id "$COMPILER_RUN_ID" \
-            --host linux-x86_64 --profile "$SDK_PROFILE" \
+            --host linux-x86_64 \
             --output-dir "$RUNNER_TEMP/compiler" | tee "$RUNNER_TEMP/compiler.json"
           jq -er '"source_commit=\(.source_commit)", "tools_commit=\(.tools_commit)",
-            (.packages | if length == 1 then .[0] else error("ambiguous compiler") end |
-             "compiler_sha256=\(.sha256)", "compiler_archive=\(.archive)")' \
+            "compilers=\(.packages | map({profile, archive, sha256}) | tojson)"' \
             "$RUNNER_TEMP/compiler.json" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -127,11 +123,17 @@ jobs:
           retention-days: 3
 
   sdk:
-    name: Upstream SDK (${{ matrix.copy }})
+    name: Upstream SDK (${{ matrix.sdk.target }}, ${{ matrix.copy }})
     needs: [select, sources]
     strategy:
       matrix:
         copy: [a, b]
+        # Compiler profile, configure target and triple.
+        sdk:
+          - {profile: pc-x86_64, target: pc-x86_64, triple: x86_64-aros}
+          - {profile: rpi-aarch64, target: raspi-aarch64, triple: aarch64-aros}
+          - {profile: arm-raspi, target: raspi-armhf, triple: arm-aros}
+          - {profile: rv32-esp32p4, target: esp32p4-riscv, triple: riscv-aros}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -159,20 +161,27 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-mako python3-yaml
       - name: Build, check and pack the SDK
         env:
-          COMPILER: ${{ needs.select.outputs.compiler_archive }}
-          COMPILER_SHA256: ${{ needs.select.outputs.compiler_sha256 }}
+          COMPILERS: ${{ needs.select.outputs.compilers }}
+          PROFILE: ${{ matrix.sdk.profile }}
+          TARGET: ${{ matrix.sdk.target }}
+          TRIPLE: ${{ matrix.sdk.triple }}
           COPY: ${{ matrix.copy }}
         run: |
+          set -euo pipefail
+          compiler=$(jq -er --arg profile "$PROFILE" \
+            '[.[] | select(.profile == $profile)] | if length == 1 then .[0] else error("ambiguous compiler") end' \
+            <<< "$COMPILERS")
           bash scripts/toolchain/build-upstream-sdk.sh \
-            --compiler-archive "$RUNNER_TEMP/compiler/$COMPILER" --compiler-sha256 "$COMPILER_SHA256" \
-            --source-dir "upstream/$COPY/aros" --target "$SDK_PROFILE" --triple "$SDK_TRIPLE" \
+            --compiler-archive "$RUNNER_TEMP/compiler/$(jq -er .archive <<< "$compiler")" \
+            --compiler-sha256 "$(jq -er .sha256 <<< "$compiler")" \
+            --source-dir "upstream/$COPY/aros" --target "$TARGET" --triple "$TRIPLE" \
             --gcc-version "$GCC_VERSION" --binutils-version "$BINUTILS_VERSION" \
             --ports-dir "$RUNNER_TEMP/ports" --work-dir "$RUNNER_TEMP/sdk-work-$COPY" \
             --output-dir "$RUNNER_TEMP/sdk" --jobs 4
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: publish-sdk-${{ matrix.copy }}
+          name: publish-sdk-${{ matrix.copy }}-${{ matrix.sdk.target }}
           path: ${{ runner.temp }}/sdk/
           if-no-files-found: warn
           retention-days: 14
@@ -205,9 +214,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/release"
-          for file in "$RUNNER_TEMP"/sdk/publish-sdk-a/aros-sdk-*; do
-            cmp "$file" "$RUNNER_TEMP/sdk/publish-sdk-b/$(basename "$file")"
-            cp "$file" "$RUNNER_TEMP/release/"
+          for directory in "$RUNNER_TEMP"/sdk/publish-sdk-a-*; do
+            for file in "$directory"/aros-sdk-*; do
+              cmp "$file" "${directory/publish-sdk-a-/publish-sdk-b-}/$(basename "$file")"
+              cp "$file" "$RUNNER_TEMP/release/"
+            done
           done
           python3 -B scripts/toolchain/collect-release-compilers.py \
             --repository "$GITHUB_REPOSITORY" --run-id "$COMPILER_RUN_ID" \

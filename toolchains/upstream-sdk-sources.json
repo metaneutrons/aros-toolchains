@@ -53,6 +53,9 @@
       "mesa-26.3.0/licenses/MIT",
       "mesa-26.3.0/licenses/SGI-B-2.0"
     ],
+    "SoftFloat-3e.zip": [
+      "SoftFloat-3e/COPYING.txt"
+    ],
     "tiff-4.7.2.tar.xz": [
       "tiff-4.7.2/LICENSE.md"
     ],
@@ -71,6 +74,11 @@
       "zstd-1.6.0/COPYING"
     ]
   },
+  "only_in_sdk": {
+    "SoftFloat-3e.zip": [
+      "raspi-armhf"
+    ]
+  },
   "not_in_sdk": [
     "binutils-2.47.tar.bz2",
     "gmp-6.3.0.tar.bz2",
@@ -82,6 +90,14 @@
     "UnicodeData.txt"
   ],
   "sources": [
+    {
+      "component": "softfloat",
+      "version": "3e",
+      "filename": "SoftFloat-3e.zip",
+      "url": "https://www.jhauser.us/arithmetic/SoftFloat-3e.zip",
+      "sha256": "21130ce885d35c1fe73fc1e1bf2244178167e05c6747cad5f450cc991714c746",
+      "size": 729637
+    },
     {
       "filename": "SpecialCasing.txt",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/SpecialCasing.txt",
