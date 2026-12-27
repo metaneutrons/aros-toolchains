@@ -16,7 +16,7 @@ import struct
 import subprocess
 import sys
 
-ELF_MACHINES = {"x86_64-aros": 62, "aarch64-aros": 183, "arm-aros": 40}
+ELF_MACHINES = {"x86_64-aros": 62, "aarch64-aros": 183, "arm-aros": 40, "riscv-aros": 243}
 ELFOSABI_AROS = 15
 
 
@@ -59,6 +59,7 @@ def main():
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--toolchain", type=Path, required=True)
     parser.add_argument("--triple", choices=sorted(ELF_MACHINES), required=True)
+    parser.add_argument("--flags", required=True, help="the target options AROS is built with")
     parser.add_argument("--probes", type=Path, required=True)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--forbidden-prefix", action="append", default=[])
@@ -82,7 +83,7 @@ def main():
             output = options.work_dir / f"{place}-{language}.elf"
             command = [
                 str(options.toolchain / f"{options.triple}-{driver}"),
-                f"--sysroot={root}", "-O2",
+                f"--sysroot={root}", *options.flags.split(), "-O2",
                 # A fixed name keeps the source path out of the comparison.
                 "-x", "c" if language == "c" else "c++", str(options.probes / source),
                 "-x", "none", "-o", str(output),

@@ -11,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 
 TOOLCHAIN = Path(__file__).resolve().parents[1]
 ROOT = TOOLCHAIN.parents[1]
@@ -37,7 +38,7 @@ class PublishRelease(unittest.TestCase):
         fetch = load("fetch-upstream-sdk-sources")
         entries = fetch.load(ROOT, ROOT / "toolchains/upstream-sdk-sources.json")
         compiler = json.loads((ROOT / "toolchains/gnu-16.2.0.sources.json").read_text())
-        self.assertEqual(len(entries), len(compiler["sources"]) + 2)
+        self.assertEqual(len(entries), len(compiler["sources"]) + 3)
         self.assertIn(Path("codesets/6.22.tar.gz"), entries)
         self.assertIn(Path("UnicodeData.txt"), entries)
 
@@ -101,15 +102,19 @@ class PublishRelease(unittest.TestCase):
 
     def test_every_locked_source_has_licences_or_is_not_in_the_sdk(self):
         licenses = load("write-sdk-licenses")
-        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json")
-        self.assertIn("gcc", {source["component"] for _, source, _ in rows})
+        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json", "pc-x86_64")
+        components = {source["component"] for _, source, _ in rows}
+        self.assertIn("gcc", components)
+        self.assertNotIn("softfloat", components)
+        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json", "raspi-armhf")
+        self.assertEqual({source["component"] for _, source, _ in rows}, components | {"softfloat"})
         lock = json.loads((ROOT / "toolchains/upstream-sdk-sources.json").read_text())
         for change in (lambda: lock["licenses"].popitem(), lambda: lock["not_in_sdk"].append("other.tar.gz")):
             change()
             changed = self.root / "lock.json"
             changed.write_text(json.dumps(lock))
             with self.assertRaises(SystemExit):
-                licenses.load_sources(ROOT, changed)
+                licenses.load_sources(ROOT, changed, "pc-x86_64")
 
     def test_licences_come_from_the_archive_and_none_may_be_missing(self):
         licenses = load("write-sdk-licenses")
@@ -125,6 +130,18 @@ class PublishRelease(unittest.TestCase):
         licenses.extract(archive, ["x-1/LICENSE"], self.root / "good")
         self.assertEqual((self.root / "good/LICENSE").read_bytes(), b"terms")
         for number, members in enumerate((["x-1/COPYING"], ["x-1/EMPTY"], ["x-1/LINK"], [])):
+            with self.assertRaises(SystemExit):
+                licenses.extract(archive, members, self.root / f"bad{number}")
+
+    def test_licences_come_from_a_zip_archive(self):
+        licenses = load("write-sdk-licenses")
+        archive = self.root / "x-1.zip"
+        with zipfile.ZipFile(archive, "w") as output:
+            output.writestr("x-1/LICENSE", b"terms")
+            output.writestr("x-1/EMPTY", b"")
+        licenses.extract(archive, ["x-1/LICENSE"], self.root / "good")
+        self.assertEqual((self.root / "good/LICENSE").read_bytes(), b"terms")
+        for number, members in enumerate((["x-1/COPYING"], ["x-1/EMPTY"])):
             with self.assertRaises(SystemExit):
                 licenses.extract(archive, members, self.root / f"bad{number}")
 
@@ -159,7 +176,7 @@ class PublishRelease(unittest.TestCase):
             (release / name).write_bytes(data)
             packages[name] = {"archive": name, "sha256": record(data)["sha256"], "bytes": len(data)}
         (release / "aros-sdk-x.json").write_text(json.dumps(packages["aros-sdk-x.tar.xz"] | {
-            "archive_root": "sdk", "target": "pc-x86_64", "target_triple": "x86_64-aros",
+            "archive_root": "sdk", "target": "pc-x86_64", "target_triple": "x86_64-aros", "compiler_flags": ["-m64"],
             "source_commit": sdk_commit}))
         compilers = self.root / "compilers.json"
         compilers.write_text(json.dumps({
@@ -176,6 +193,7 @@ class PublishRelease(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         index = json.loads((release / "release-index.json").read_text())
         self.assertEqual(index["upstream"]["commit"], "c" * 40)
+        self.assertEqual(index["sdks"][0]["compiler_flags"], ["-m64"])
         self.assertEqual(index["sources"]["archive_root"], "aros-toolchains-v1.2.3-sources")
         listed = {line.split("  ")[1] for line in (release / "SHA256SUMS").read_text().splitlines()}
         self.assertEqual(listed, {path.name for path in release.iterdir()} - {"SHA256SUMS"})

@@ -2,8 +2,9 @@
 """Put the licences of the third-party code in an SDK into its licenses/ directory.
 
 The files come from the locked source archives. `licenses` in the SDK source
-lock names them; a source without any must be listed in `not_in_sdk`. The
-README says which sources AROS patches before it builds them.
+lock names them; a source without any must be listed in `not_in_sdk`, one that
+only some targets use also in `only_in_sdk`. The README says which sources AROS
+patches before it builds them.
 """
 
 import argparse
@@ -12,26 +13,30 @@ import json
 from pathlib import Path
 import shutil
 import tarfile
+import zipfile
 
 
 def fail(message):
     raise SystemExit(f"error: {message}")
 
 
-def load_sources(repository, lock_path):
-    """The locked sources that end up in the SDK, as (path, source, members)."""
+def load_sources(repository, lock_path, target):
+    """The locked sources that end up in the SDK of a target, as (path, source, members)."""
     script = Path(__file__).with_name("fetch-upstream-sdk-sources.py")
     spec = importlib.util.spec_from_file_location("fetch_upstream_sdk_sources", script)
     fetch = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fetch)
     lock = json.loads(lock_path.read_text())
-    licenses, absent = lock["licenses"], lock["not_in_sdk"]
+    licenses, absent, limited = lock["licenses"], lock["not_in_sdk"], lock["only_in_sdk"]
     entries = {path.name: (path, source) for path, source in fetch.load(repository, lock_path).items()}
     if set(licenses) & set(absent):
         fail("a source both has licences and is not in the SDK")
     if set(licenses) | set(absent) != set(entries):
         fail(f"licences do not match the locked sources: {sorted(set(licenses) ^ set(absent) ^ set(entries))}")
-    return [(*entries[name], members) for name, members in licenses.items()]
+    if set(limited) - set(licenses):
+        fail("only_in_sdk names a source without licences")
+    return [(*entries[name], members) for name, members in licenses.items()
+            if target in limited.get(name, [target])]
 
 
 def extract(archive, members, output):
@@ -40,6 +45,17 @@ def extract(archive, members, output):
         fail(f"{archive.name}: no licence files or two of the same name")
     output.mkdir()
     missing = set(members)
+    if archive.suffix == ".zip":
+        with zipfile.ZipFile(archive) as source:
+            for name in missing & set(source.namelist()):
+                data = source.read(name)
+                if not data:
+                    fail(f"{archive.name}: {name} is empty")
+                (output / Path(name).name).write_bytes(data)
+                missing.remove(name)
+        if missing:
+            fail(f"{archive.name} lacks {sorted(missing)}")
+        return
     with tarfile.open(archive) as source:
         for entry in source:
             if entry.name not in missing:
@@ -59,7 +75,7 @@ def patches(source, checkout):
 
     The compiler source lock holds one patch per source; a port may have more.
     """
-    stem = source["filename"].partition(".tar.")[0]
+    stem = source["filename"].partition(".tar.")[0].removesuffix(".zip")
     found = {path.relative_to(checkout).as_posix() for path in checkout.rglob("*.diff")
              if path.name.startswith(f"{stem}-")}
     locked = source.get("patch")
@@ -96,6 +112,7 @@ def readme(rows, commit, date):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lock", type=Path, required=True)
+    parser.add_argument("--target", required=True)
     parser.add_argument("--ports-dir", type=Path, required=True)
     parser.add_argument("--source-dir", type=Path, required=True)
     parser.add_argument("--source-commit", required=True)
@@ -104,7 +121,7 @@ def main():
     options = parser.parse_args()
     options.output_dir.mkdir()
     rows = []
-    for path, source, members in load_sources(Path(__file__).resolve().parents[2], options.lock):
+    for path, source, members in load_sources(Path(__file__).resolve().parents[2], options.lock, options.target):
         extract(options.ports_dir / path, members, options.output_dir / source["component"])
         rows.append({**source, "patches": patches(source, options.source_dir)})
     rows.sort(key=lambda source: source["component"])

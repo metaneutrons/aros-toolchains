@@ -104,9 +104,21 @@ make -C "$build" -j "$jobs" sdk > "$output_dir/make-sdk.log" 2>&1 || {
     fail 'the build fetched or changed a source that is not locked'
 }
 
-developer=$build/bin/$target/AROS/Developer
+# Upstream puts a build variant such as "smp" into the directory name.
+developers=("$build"/bin/*/AROS/Developer)
+((${#developers[@]} == 1)) || fail 'make sdk left several Developer directories'
+developer=${developers[0]}
 [[ -f "$developer/lib/startup.o" && -f "$developer/include/exec/types.h" ]] ||
     fail 'make sdk left no complete Developer directory'
+# The target's code generation options. The compilers do not default to all of
+# them: without them an ARM program does not link against the SDK.
+cat > "$work_dir/flags.mk" <<'MAKE'
+include $(SRCDIR)/config/aros.cfg
+sdk-compiler-flags:
+	@printf '%s\n' '$(TARGET_ISA_CFLAGS)'
+MAKE
+flags=$(make -s --no-print-directory -C "$build" -f Makefile -f "$work_dir/flags.mk" sdk-compiler-flags)
+[[ "$flags" =~ ^-m[A-Za-z0-9_+=.\ -]+$ ]] || fail "unexpected target options: $flags"
 sdk=$work_dir/stage/sdk
 mkdir -p "$sdk"
 for part in include lib lib32; do
@@ -115,7 +127,7 @@ done
 cp "$source_dir/LICENSE" "$source_dir/LICENSE.Author" "$source_dir/LICENSE.GPL" \
     "$source_dir/LICENSE.LGPL" "$source_dir/LEGAL" "$source_dir/ACKNOWLEDGEMENTS" "$sdk/"
 python3 -I "$scripts/write-sdk-licenses.py" --lock "$scripts/../../toolchains/upstream-sdk-sources.json" \
-    --ports-dir "$ports_dir" --source-dir "$source_dir" --source-commit "$source_commit" \
+    --target "$target" --ports-dir "$ports_dir" --source-dir "$source_dir" --source-commit "$source_commit" \
     --source-date "$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d)" --output-dir "$sdk/licenses"
 # genmodule names its input by absolute path in a comment of each generated
 # header; name it relative to the source tree. Libtool archives only describe
@@ -130,7 +142,7 @@ python3 -I "$scripts/clear-archive-owners.py" "$sdk"
     fail 'the SDK contains special files'
 
 python3 -I "$scripts/check-upstream-sdk.py" --sdk "$sdk" --toolchain "$toolchain" \
-    --triple "$triple" --probes "$probes" --work-dir "$work_dir/links" \
+    --triple "$triple" --flags="$flags" --probes "$probes" --work-dir "$work_dir/links" \
     --forbidden-prefix "$work_dir" --forbidden-prefix "$source_dir" \
     --report "$output_dir/checks.json"
 
@@ -139,13 +151,13 @@ tar --sort=name --format=posix --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=
     --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
     -C "$work_dir/stage" -cf - sdk | xz -T1 -9 > "$output_dir/$name.tar.xz"
 python3 -I - "$output_dir/$name" "$target" "$triple" "$source_commit" "$SOURCE_DATE_EPOCH" \
-    "$(basename "$compiler_archive")" "$compiler_sha256" <<'PY'
+    "$(basename "$compiler_archive")" "$compiler_sha256" "$flags" <<'PY'
 import hashlib
 import json
 from pathlib import Path
 import sys
 
-base, target, triple, commit, epoch, compiler, compiler_sha256 = sys.argv[1:]
+base, target, triple, commit, epoch, compiler, compiler_sha256, flags = sys.argv[1:]
 archive = Path(base + ".tar.xz")
 with archive.open("rb") as handle:
     digest = hashlib.file_digest(handle, "sha256").hexdigest()
@@ -157,6 +169,7 @@ record = {
     "bytes": archive.stat().st_size,
     "target": target,
     "target_triple": triple,
+    "compiler_flags": flags.split(),
     "source_repository": "aros-development-team/AROS",
     "source_commit": commit,
     "source_date_epoch": int(epoch),
