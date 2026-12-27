@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/metaneutrons/aros-toolchains/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* **release:** build the SDK for every compiler target ([#202](https://github.com/metaneutrons/aros-toolchains/issues/202)) ([dd3d820](https://github.com/metaneutrons/aros-toolchains/commit/dd3d820feacce2de9a89d513b8562eadcc517d25))
+
+
+### Bug Fixes
+
+* **release:** add third-party licences and a change notice to the SDK ([#199](https://github.com/metaneutrons/aros-toolchains/issues/199)) ([91522be](https://github.com/metaneutrons/aros-toolchains/commit/91522be4862d83062670b41507b0f4e5eefd77bf))
+
 ## [0.2.0](https://github.com/metaneutrons/aros-toolchains/compare/v0.1.4...v0.2.0) (2026-12-22)
 
 
