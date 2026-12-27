@@ -20,18 +20,25 @@ GNU, GNU_MIRROR = "https://ftp.gnu.org/gnu/", "https://mirrors.kernel.org/gnu/"
 GENTOO = "https://distfiles.gentoo.org/distfiles"
 
 
-def load(repository, lock_path):
+def load(repository, lock_path, family=None):
+    """The locked sources of one compiler family, or of all of them."""
     lock = json.loads(lock_path.read_text())
     if lock["schema"] != "aros-upstream-sdk-sources-v1":
         sys.exit("error: unsupported SDK source lock")
-    compiler = json.loads((repository / lock["compiler_source_lock"]).read_text())
+    compiler_locks = lock["compiler_source_locks"]
     directories = lock["directories"]
     entries = {}
-    for source in compiler["sources"] + lock["sources"]:
-        relative = Path(directories.get(source["filename"], ""), source["filename"])
-        if relative.is_absolute() or ".." in relative.parts or relative in entries:
-            sys.exit(f"error: unsafe or duplicate source {relative}")
-        entries[relative] = source
+    for name in [family] if family else sorted(compiler_locks):
+        compiler = json.loads((repository / compiler_locks[name]).read_text())
+        seen = set()
+        for source in compiler["sources"] + lock["sources"]:
+            relative = Path(directories.get(source["filename"], ""), source["filename"])
+            if relative.is_absolute() or ".." in relative.parts or relative in seen:
+                sys.exit(f"error: unsafe or duplicate source {relative}")
+            seen.add(relative)
+            known = entries.setdefault(relative, source)
+            if (known["sha256"], known["size"]) != (source["sha256"], source["size"]):
+                sys.exit(f"error: the compiler locks disagree about {relative}")
     unknown = set(directories) - {path.name for path in entries}
     if unknown:
         sys.exit(f"error: directories name unlocked sources: {sorted(unknown)}")

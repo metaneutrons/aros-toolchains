@@ -18,6 +18,8 @@ import sys
 
 ELF_MACHINES = {"x86_64-aros": 62, "aarch64-aros": 183, "arm-aros": 40, "riscv-aros": 243}
 ELFOSABI_AROS = 15
+# The C and C++ drivers of a compiler package.
+DRIVERS = {"gnu": ("{triple}-gcc", "{triple}-g++"), "llvm": ("bin/clang", "bin/clang++")}
 
 
 def fail(message):
@@ -58,6 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--toolchain", type=Path, required=True)
+    parser.add_argument("--family", choices=sorted(DRIVERS), required=True)
     parser.add_argument("--triple", choices=sorted(ELF_MACHINES), required=True)
     parser.add_argument("--flags", required=True, help="the target options AROS is built with")
     parser.add_argument("--probes", type=Path, required=True)
@@ -74,15 +77,16 @@ def main():
     moved = options.work_dir / "moved sdk" / "sdk"
     shutil.copytree(options.sdk, moved, symlinks=True)
     links = {}
+    c_driver, cxx_driver = DRIVERS[options.family]
     for language, driver, source in (
-        ("c", "gcc", "application.c"),
-        ("cxx", "g++", "application.cpp"),
+        ("c", c_driver, "application.c"),
+        ("cxx", cxx_driver, "application.cpp"),
     ):
         digests = set()
         for place, root in (("original", options.sdk), ("moved", moved)):
             output = options.work_dir / f"{place}-{language}.elf"
             command = [
-                str(options.toolchain / f"{options.triple}-{driver}"),
+                str(options.toolchain / driver.format(triple=options.triple)),
                 f"--sysroot={root}", *options.flags.split(), "-O2",
                 # A fixed name keeps the source path out of the comparison.
                 "-x", "c" if language == "c" else "c++", str(options.probes / source),

@@ -37,14 +37,16 @@ class PreparationPolicyTests(unittest.TestCase):
 
     def test_committed_selection_is_structurally_valid(self):
         selected = MODULE.validate_selection(self.committed())
-        self.assertEqual([group["id"] for group in selected["groups"]], ["gnu", "gnu-arm"])
+        self.assertEqual([group["id"] for group in selected["groups"]], ["gnu", "gnu-arm", "llvm", "llvm-arm"])
         self.assertEqual(selected["sdks"], [])
 
-    def test_gnu_profile_source_closures_match_native_executor(self):
+    def test_profile_source_closures_match_native_executor(self):
         executor = tomllib.loads((ROOT / "toolchains/producer-executor-v1.toml").read_text())
         groups = {item["id"]: item for item in executor["groups"]}
         expected = {"gnu": {"pc-x86_64", "rpi-aarch64", "rv32-esp32p4"},
-                    "gnu-arm": {"arm-raspi"}}
+                    "gnu-arm": {"arm-raspi"},
+                    "llvm": {"pc-x86_64", "rpi-aarch64"},
+                    "llvm-arm": {"arm-raspi"}}
         self.assertEqual(set(groups), set(expected))
         for selection in self.committed()["groups"]:
             name = selection["id"]
@@ -54,7 +56,7 @@ class PreparationPolicyTests(unittest.TestCase):
             profiles = json.loads((ROOT / group["profiles"]).read_bytes())["profiles"]
             self.assertCountEqual([row["name"] for row in profiles], expected[name])
             sources = json.loads((ROOT / group["source_lock"]).read_bytes())["sources"]
-            needs_softfloat = name == "gnu-arm"
+            needs_softfloat = name.endswith("-arm")
             self.assertEqual(any(row["component"] == "softfloat" for row in sources),
                              needs_softfloat)
             # Upstream carries every fix the builds need, so no overlay is bound.

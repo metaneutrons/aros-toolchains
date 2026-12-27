@@ -36,11 +36,40 @@ class PublishRelease(unittest.TestCase):
 
     def test_source_lock_names_every_compiler_source_once(self):
         fetch = load("fetch-upstream-sdk-sources")
-        entries = fetch.load(ROOT, ROOT / "toolchains/upstream-sdk-sources.json")
-        compiler = json.loads((ROOT / "toolchains/gnu-16.2.0.sources.json").read_text())
-        self.assertEqual(len(entries), len(compiler["sources"]) + 3)
-        self.assertIn(Path("codesets/6.22.tar.gz"), entries)
-        self.assertIn(Path("UnicodeData.txt"), entries)
+        lock = ROOT / "toolchains/upstream-sdk-sources.json"
+        everything = {}
+        for family, compiler_lock in json.loads(lock.read_text())["compiler_source_locks"].items():
+            entries = fetch.load(ROOT, lock, family)
+            compiler = json.loads((ROOT / compiler_lock).read_text())
+            self.assertEqual(compiler["family"], family)
+            self.assertEqual(len(entries), len(compiler["sources"]) + 3)
+            self.assertIn(Path("codesets/6.22.tar.gz"), entries)
+            self.assertIn(Path("UnicodeData.txt"), entries)
+            everything |= entries
+        self.assertEqual(fetch.load(ROOT, lock), everything)
+        self.assertIn(Path("gcc-16.2.0.tar.xz"), everything)
+        self.assertIn(Path("llvm-project-23.1.0.src.tar.xz"), everything)
+
+    def test_compiler_locks_must_agree_about_a_shared_source(self):
+        fetch = load("fetch-upstream-sdk-sources")
+        shared = {"filename": "a.tar.gz", "url": "https://example.org/a.tar.gz"}
+        for name, data in (("gnu", b"one"), ("llvm", b"two")):
+            (self.root / f"{name}.json").write_text(json.dumps({"sources": [shared | record(data)]}))
+        lock = self.root / "lock.json"
+        lock.write_text(json.dumps({
+            "schema": "aros-upstream-sdk-sources-v1", "directories": {}, "sources": [],
+            "compiler_source_locks": {"gnu": "gnu.json", "llvm": "llvm.json"}}))
+        self.assertEqual(len(fetch.load(self.root, lock, "llvm")), 1)
+        with self.assertRaises(SystemExit):
+            fetch.load(self.root, lock)
+
+    def test_release_compilers_name_their_family_and_versions(self):
+        collect = load("collect-release-compilers")
+        for lock, expected in (
+                ("gnu-16.2.0", {"family": "gnu", "compiler_version": "16.2.0", "binutils_version": "2.47"}),
+                ("llvm-23.1.0", {"family": "llvm", "compiler_version": "23.1.0"})):
+            document = json.loads((ROOT / f"toolchains/{lock}.sources.json").read_text())
+            self.assertEqual(collect.compiler_of(document), expected)
 
     def test_changed_source_is_not_accepted(self):
         fetch = load("fetch-upstream-sdk-sources")
@@ -102,19 +131,22 @@ class PublishRelease(unittest.TestCase):
 
     def test_every_locked_source_has_licences_or_is_not_in_the_sdk(self):
         licenses = load("write-sdk-licenses")
-        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json", "pc-x86_64")
+        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json", "gnu", "pc-x86_64")
         components = {source["component"] for _, source, _ in rows}
         self.assertIn("gcc", components)
         self.assertNotIn("softfloat", components)
-        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json", "raspi-armhf")
+        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json", "gnu", "raspi-armhf")
         self.assertEqual({source["component"] for _, source, _ in rows}, components | {"softfloat"})
+        # `make sdk` leaves the target libraries of LLVM in the compiler, not in the SDK.
+        rows = licenses.load_sources(ROOT, ROOT / "toolchains/upstream-sdk-sources.json", "llvm", "pc-x86_64")
+        self.assertEqual({source["component"] for _, source, _ in rows}, components - {"gcc"})
         lock = json.loads((ROOT / "toolchains/upstream-sdk-sources.json").read_text())
         for change in (lambda: lock["licenses"].popitem(), lambda: lock["not_in_sdk"].append("other.tar.gz")):
             change()
             changed = self.root / "lock.json"
             changed.write_text(json.dumps(lock))
             with self.assertRaises(SystemExit):
-                licenses.load_sources(ROOT, changed, "pc-x86_64")
+                licenses.load_sources(ROOT, changed, "gnu", "pc-x86_64")
 
     def test_licences_come_from_the_archive_and_none_may_be_missing(self):
         licenses = load("write-sdk-licenses")
@@ -164,8 +196,10 @@ class PublishRelease(unittest.TestCase):
         expected = ["libs/x/x-1-aros-a.diff", "libs/x/x-1-aros-b.diff"]
         self.assertEqual(licenses.patches(source, self.root), expected)
         self.assertEqual(licenses.patches(source | {"patch": expected[0]}, self.root), expected)
-        with self.assertRaises(SystemExit):
-            licenses.patches(source | {"patch": "libs/x/x-1-missing.diff"}, self.root)
+        self.assertEqual(licenses.patches(source | {"patch": expected}, self.root), expected)
+        for missing in ("libs/x/x-1-missing.diff", [expected[0], "libs/x/x-1-missing.diff"]):
+            with self.assertRaises(SystemExit):
+                licenses.patches(source | {"patch": missing}, self.root)
 
     def write_index(self, sdk_commit):
         release = self.root / "release"
@@ -176,13 +210,14 @@ class PublishRelease(unittest.TestCase):
             (release / name).write_bytes(data)
             packages[name] = {"archive": name, "sha256": record(data)["sha256"], "bytes": len(data)}
         (release / "aros-sdk-x.json").write_text(json.dumps(packages["aros-sdk-x.tar.xz"] | {
-            "archive_root": "sdk", "target": "pc-x86_64", "target_triple": "x86_64-aros", "compiler_flags": ["-m64"],
+            "archive_root": "sdk", "target": "pc-x86_64", "target_triple": "x86_64-aros",
+            "family": "llvm", "compiler_version": "23.1.0", "compiler_flags": ["-m64"],
             "source_commit": sdk_commit}))
         compilers = self.root / "compilers.json"
         compilers.write_text(json.dumps({
             "run_id": 1, "run_attempt": 1, "producer_commit": "a" * 40, "tools_commit": "b" * 40,
             "source_commit": "c" * 40, "packages": [packages["compiler.tar.xz"] | {
-                "archive_root": "toolchain", "host": "linux-x86_64", "profile": "pc-x86_64"}]}))
+                "archive_root": "toolchain", "family": "llvm", "compiler_version": "23.1.0", "host": "linux-x86_64", "profile": "pc-x86_64"}]}))
         return release, subprocess.run(
             [sys.executable, "-B", str(TOOLCHAIN / "write-release-index.py"), "--tag", "v1.2.3",
              "--compilers", str(compilers), "--release-dir", str(release),
@@ -194,6 +229,9 @@ class PublishRelease(unittest.TestCase):
         index = json.loads((release / "release-index.json").read_text())
         self.assertEqual(index["upstream"]["commit"], "c" * 40)
         self.assertEqual(index["sdks"][0]["compiler_flags"], ["-m64"])
+        self.assertEqual(index["sdks"][0]["family"], index["compilers"][0]["family"])
+        self.assertIn("- **LLVM 23.1.0**: compilers for pc-x86_64 on linux-x86_64; SDKs for pc-x86_64.\n",
+                      (self.root / "notes.md").read_text())
         self.assertEqual(index["sources"]["archive_root"], "aros-toolchains-v1.2.3-sources")
         listed = {line.split("  ")[1] for line in (release / "SHA256SUMS").read_text().splitlines()}
         self.assertEqual(listed, {path.name for path in release.iterdir()} - {"SHA256SUMS"})

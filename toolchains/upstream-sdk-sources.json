@@ -1,6 +1,9 @@
 {
   "schema": "aros-upstream-sdk-sources-v1",
-  "compiler_source_lock": "toolchains/gnu-16.2.0.sources.json",
+  "compiler_source_locks": {
+    "gnu": "toolchains/gnu-16.2.0.sources.json",
+    "llvm": "toolchains/llvm-23.1.0.sources.json"
+  },
   "directories": {
     "6.22.tar.gz": "codesets",
     "v2.12.0.tar.gz": "utf8proc"
@@ -87,7 +90,8 @@
     "mpfr-4.2.2.tar.bz2",
     "zstd-1.5.7.tar.gz",
     "SpecialCasing.txt",
-    "UnicodeData.txt"
+    "UnicodeData.txt",
+    "llvm-project-23.1.0.src.tar.xz"
   ],
   "sources": [
     {

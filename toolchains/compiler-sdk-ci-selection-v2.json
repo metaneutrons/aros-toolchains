@@ -14,6 +14,18 @@
       "source_lock": "toolchains/gnu-arm-16.2.0.sources.json",
       "profiles": "toolchains/profiles-sdk-gnu-arm-v2.json",
       "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
+    },
+    {
+      "id": "llvm",
+      "source_lock": "toolchains/llvm-23.1.0.sources.json",
+      "profiles": "toolchains/profiles-sdk-llvm-v2.json",
+      "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
+    },
+    {
+      "id": "llvm-arm",
+      "source_lock": "toolchains/llvm-arm-23.1.0.sources.json",
+      "profiles": "toolchains/profiles-sdk-llvm-arm-v2.json",
+      "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
     }
   ],
   "sdks": []

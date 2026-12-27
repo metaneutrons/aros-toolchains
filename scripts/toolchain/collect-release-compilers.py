@@ -52,6 +52,13 @@ def lane_artifact(lane, run_id, attempt):
     return f"native-v2-{hashlib.sha256(key.encode()).hexdigest()}-{run_id}-{attempt}"
 
 
+def compiler_of(lock):
+    """Family and versions of the compiler that a source lock describes."""
+    record = {"family": lock["family"], "compiler_version": lock["version"]}
+    versions = [source["version"] for source in lock["sources"] if source["component"] == "binutils"]
+    return record | {"binutils_version": version for version in versions}
+
+
 def select_run(repository, run_id):
     selected = json.loads(run("gh", "api", f"repos/{repository}/actions/runs/{run_id}"))
     require(selected["path"] == WORKFLOW, "the run is not a compiler qualification")
@@ -96,6 +103,9 @@ def main():
     options.output_dir.mkdir(parents=True)
 
     commit, attempt = select_run(options.repository, options.run_id)
+    selection = json.loads(run("git", "show", f"{commit}:{SELECTION}"))
+    compilers = {group["id"]: compiler_of(json.loads(run("git", "show", f"{commit}:{group['source_lock']}")))
+                 for group in selection["groups"]}
     packages = []
     with tempfile.TemporaryDirectory(dir=options.output_dir.parent) as directory:
         work = Path(directory)
@@ -117,11 +127,10 @@ def main():
             for name in members:
                 shutil.move(payload / "package" / name, options.output_dir / name)
             shutil.rmtree(payload)
-            packages.append({"archive": asset, "archive_root": "toolchain", "host": lane["host"],
-                             "profile": lane["target_profile"], "sha256": members[asset]["sha256"],
+            packages.append({"archive": asset, "archive_root": "toolchain", **compilers[lane["group_id"]],
+                             "host": lane["host"], "profile": lane["target_profile"], "sha256": members[asset]["sha256"],
                              "bytes": members[asset]["size"]})
     require(packages, "no compiler package matches the selection")
-    selection = json.loads(run("git", "show", f"{commit}:{SELECTION}"))
     require(selection["tools_commit"] == bindings["tools_commit"],
             "the signed manifest names another aros-tools commit")
     print(json.dumps({"schema": "aros-release-compilers-v1", "run_id": options.run_id,

@@ -1,6 +1,7 @@
 {
-  "schema": "aros-toolchain-profiles-v1",
-  "upstream_commit": "777552199e803c7c0c6ec34800af7506cd022229",
+  "schema": "aros-toolchain-profiles-v2",
+  "family": "llvm",
+  "upstream_commit": "ffe26671f127fddef6e1b47122d8489c082bc54f",
   "profiles": [
     {
       "name": "pc-x86_64",
@@ -21,25 +22,6 @@
         "libunwind",
         "standalone-collector",
         "multilib-collector"
-      ]
-    },
-    {
-      "name": "arm-raspi",
-      "configure_target": "raspi-armhf",
-      "upstream_output_target": "raspi-arm",
-      "target_triple": "arm-unknown-aros",
-      "cpu": "arm",
-      "platform": "raspi",
-      "float_abi": "hard",
-      "capabilities": [
-        "c",
-        "cxx",
-        "objc",
-        "compiler-rt",
-        "libcxx",
-        "libcxxabi",
-        "libunwind",
-        "standalone-collector"
       ]
     },
     {
