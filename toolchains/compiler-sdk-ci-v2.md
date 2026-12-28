@@ -29,7 +29,7 @@ commit; the checkout is never modified.
    build the unmodified commit; no source overlay is bound. The selection
    lists no SDK products yet, so the run qualifies compilers only; SDK
    generation from upstream follows separately. The tools commit is the
-   `aros-tools` 0.6.26 release commit, whose producer contract builds
+   `aros-tools` 0.6.28 release commit, whose producer contract builds
    upstream's `crosstools` target. No new diagnostic run is automatically authorized by
    updating this pin.
 3. Fetch and verify compiler, compatibility and Python sources once. Prepare
