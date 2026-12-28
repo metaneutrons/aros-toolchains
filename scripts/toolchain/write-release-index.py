@@ -14,6 +14,18 @@ def measure(path):
     return {"archive": path.name, "sha256": digest, "bytes": path.stat().st_size}
 
 
+def describe(family, packages, sdks):
+    """The part of the release notes about one compiler family."""
+    own = [package for package in packages if package["family"] == family]
+    versions = sorted({(package["compiler_version"], package.get("binutils_version")) for package in own})
+    names = ", ".join(f"GCC {version}, binutils {binutils}" if family == "gnu" else f"LLVM {version}"
+                      for version, binutils in versions)
+    profiles, hosts = (", ".join(sorted({package[key] for package in own})) for key in ("profile", "host"))
+    targets = ", ".join(sorted(sdk["target"] for sdk in sdks if sdk["family"] == family))
+    return (f"- **{names}**: compilers for {profiles} on {hosts}"
+            + (f"; SDKs for {targets}" if targets else "") + ".\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", required=True)
@@ -42,7 +54,7 @@ def main():
                          ("run_id", "run_attempt", "producer_commit", "tools_commit")},
         "compilers": compilers["packages"],
         "sdks": [{key: sdk[key] for key in
-                  ("archive", "archive_root", "target", "target_triple", "compiler_flags",
+                  ("archive", "archive_root", "family", "compiler_version", "target", "target_triple", "compiler_flags",
                    "sha256", "bytes")} for sdk in sdks],
         "sources": sources,
     }
@@ -50,16 +62,17 @@ def main():
     files = sorted(path for path in root.iterdir() if path.name != "SHA256SUMS")
     (root / "SHA256SUMS").write_text("".join(f"{measure(path)['sha256']}  {path.name}\n" for path in files))
 
-    profiles = sorted({package["profile"] for package in compilers["packages"]})
-    hosts = sorted({package["host"] for package in compilers["packages"]})
+    contents = "".join(describe(family, compilers["packages"], sdks)
+                       for family in sorted({package["family"] for package in compilers["packages"]}))
     options.notes.write_text(f"""\
-GNU cross compilers (GCC 16.2.0, binutils 2.47) and a C/C++ SDK for AROS, built from upstream
+Cross compilers and C/C++ SDKs for AROS, built from upstream
 [AROS {compilers['source_commit'][:10]}](https://github.com/aros-development-team/AROS/commit/{compilers['source_commit']}).
 
-- **Compilers** for {', '.join(profiles)} on {', '.join(hosts)}. Each package was built twice, byte-identical.
-- **SDK** for {', '.join(sdk['target'] for sdk in sdks)}, built twice with upstream's `make sdk`, byte-identical. \
-C and C++ programs link against it in place and after a move. \
-Compile with the target options that `release-index.json` lists as `compiler_flags`.
+{contents}
+Every compiler and every SDK was built twice, byte-identical. The SDKs come from upstream's `make sdk`. \
+C and C++ programs link against them in place and after a move. Use an SDK with the compiler it was built \
+with, and compile with the target options that `release-index.json` lists as `compiler_flags`.
+
 - **Corresponding source** in `{sources['archive']}`.
 
 `release-index.json` lists every archive with its size and SHA-256. Verify a download with

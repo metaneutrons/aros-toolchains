@@ -27,8 +27,6 @@ concurrency:
 
 env:
   COMPILER_RUN_ID: ${{ inputs.compiler_run_id }}
-  GCC_VERSION: 16.2.0
-  BINUTILS_VERSION: '2.47'
 
 jobs:
   select:
@@ -78,7 +76,7 @@ jobs:
             --host linux-x86_64 \
             --output-dir "$RUNNER_TEMP/compiler" | tee "$RUNNER_TEMP/compiler.json"
           jq -er '"source_commit=\(.source_commit)", "tools_commit=\(.tools_commit)",
-            "compilers=\(.packages | map({profile, archive, sha256}) | tojson)"' \
+            "compilers=\(.packages | map({family, compiler_version, binutils_version, profile, archive, sha256}) | tojson)"' \
             "$RUNNER_TEMP/compiler.json" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -103,8 +101,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ports
-          key: publish-ports-${{ hashFiles('toolchains/upstream-sdk-sources.json', 'toolchains/gnu-16.2.0.sources.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: publish-ports-${{ hashFiles('toolchains/upstream-sdk-sources.json', 'toolchains/gnu-16.2.0.sources.json') }}-
+          key: publish-ports-${{ hashFiles('toolchains/upstream-sdk-sources.json', 'toolchains/gnu-16.2.0.sources.json', 'toolchains/llvm-23.1.0.sources.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: publish-ports-${{ hashFiles('toolchains/upstream-sdk-sources.json', 'toolchains/gnu-16.2.0.sources.json', 'toolchains/llvm-23.1.0.sources.json') }}-
       - name: Fetch every third-party source by SHA-256
         run: |
           python3 -B scripts/toolchain/fetch-upstream-sdk-sources.py \
@@ -123,17 +121,20 @@ jobs:
           retention-days: 3
 
   sdk:
-    name: Upstream SDK (${{ matrix.sdk.target }}, ${{ matrix.copy }})
+    name: Upstream SDK (${{ matrix.sdk.family }}, ${{ matrix.sdk.target }}, ${{ matrix.copy }})
     needs: [select, sources]
     strategy:
       matrix:
         copy: [a, b]
-        # Compiler profile, configure target and triple.
+        # Compiler family and profile, configure target and triple.
         sdk:
-          - {profile: pc-x86_64, target: pc-x86_64, triple: x86_64-aros}
-          - {profile: rpi-aarch64, target: raspi-aarch64, triple: aarch64-aros}
-          - {profile: arm-raspi, target: raspi-armhf, triple: arm-aros}
-          - {profile: rv32-esp32p4, target: esp32p4-riscv, triple: riscv-aros}
+          - {family: gnu, profile: pc-x86_64, target: pc-x86_64, triple: x86_64-aros}
+          - {family: gnu, profile: rpi-aarch64, target: raspi-aarch64, triple: aarch64-aros}
+          - {family: gnu, profile: arm-raspi, target: raspi-armhf, triple: arm-aros}
+          - {family: gnu, profile: rv32-esp32p4, target: esp32p4-riscv, triple: riscv-aros}
+          - {family: llvm, profile: pc-x86_64, target: pc-x86_64, triple: x86_64-aros}
+          - {family: llvm, profile: rpi-aarch64, target: raspi-aarch64, triple: aarch64-aros}
+          - {family: llvm, profile: arm-raspi, target: raspi-armhf, triple: arm-aros}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -162,26 +163,30 @@ jobs:
       - name: Build, check and pack the SDK
         env:
           COMPILERS: ${{ needs.select.outputs.compilers }}
+          FAMILY: ${{ matrix.sdk.family }}
           PROFILE: ${{ matrix.sdk.profile }}
           TARGET: ${{ matrix.sdk.target }}
           TRIPLE: ${{ matrix.sdk.triple }}
           COPY: ${{ matrix.copy }}
         run: |
           set -euo pipefail
-          compiler=$(jq -er --arg profile "$PROFILE" \
-            '[.[] | select(.profile == $profile)] | if length == 1 then .[0] else error("ambiguous compiler") end' \
+          compiler=$(jq -er --arg family "$FAMILY" --arg profile "$PROFILE" \
+            '[.[] | select(.family == $family and .profile == $profile)] | if length == 1 then .[0] else error("ambiguous compiler") end' \
             <<< "$COMPILERS")
+          versions=(--compiler-version "$(jq -er .compiler_version <<< "$compiler")")
+          [[ "$FAMILY" != gnu ]] ||
+            versions+=(--binutils-version "$(jq -er .binutils_version <<< "$compiler")")
           bash scripts/toolchain/build-upstream-sdk.sh \
             --compiler-archive "$RUNNER_TEMP/compiler/$(jq -er .archive <<< "$compiler")" \
             --compiler-sha256 "$(jq -er .sha256 <<< "$compiler")" \
             --source-dir "upstream/$COPY/aros" --target "$TARGET" --triple "$TRIPLE" \
-            --gcc-version "$GCC_VERSION" --binutils-version "$BINUTILS_VERSION" \
+            --family "$FAMILY" "${versions[@]}" \
             --ports-dir "$RUNNER_TEMP/ports" --work-dir "$RUNNER_TEMP/sdk-work-$COPY" \
             --output-dir "$RUNNER_TEMP/sdk" --jobs 4
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: publish-sdk-${{ matrix.copy }}-${{ matrix.sdk.target }}
+          name: publish-sdk-${{ matrix.copy }}-${{ matrix.sdk.family }}-${{ matrix.sdk.target }}
           path: ${{ runner.temp }}/sdk/
           if-no-files-found: warn
           retention-days: 14

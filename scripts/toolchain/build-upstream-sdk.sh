@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Build one Developer SDK from an unmodified upstream AROS checkout with an
-# already qualified GNU compiler package, using upstream's own `make sdk`.
+# already qualified GNU or LLVM compiler package, using upstream's own `make sdk`.
 #
 # The compiler is extracted into the work directory, so the package itself is
-# never changed. The SDK is linked against four times (C and C++, in place and
+# never changed. With LLVM, `make sdk` also rebuilds the target libraries of the
+# compiler and installs them into that copy; the checks therefore use a second,
+# untouched copy. The SDK is linked against four times (C and C++, in place and
 # after a move to another path) before it is packed.
 set -euo pipefail
 
@@ -11,7 +13,8 @@ usage() {
     cat >&2 <<'USAGE'
 usage: build-upstream-sdk.sh --compiler-archive FILE --compiler-sha256 SHA256
          --source-dir DIR --target ARCH-CPU --triple TRIPLE
-         --gcc-version V --binutils-version V
+         --family gnu --compiler-version V --binutils-version V |
+         --family llvm --compiler-version V
          --ports-dir DIR --work-dir DIR --output-dir DIR [--jobs N]
 
 --ports-dir holds the locked sources of fetch-upstream-sdk-sources.py.
@@ -22,7 +25,7 @@ USAGE
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 compiler_archive='' compiler_sha256='' source_dir='' target='' triple=''
-gcc_version='' binutils_version='' work_dir='' output_dir='' ports_dir='' jobs=2
+family='' compiler_version='' binutils_version='' work_dir='' output_dir='' ports_dir='' jobs=2
 while (($#)); do
     (($# >= 2)) || usage
     case "$1" in
@@ -31,7 +34,8 @@ while (($#)); do
         --source-dir) source_dir=$2 ;;
         --target) target=$2 ;;
         --triple) triple=$2 ;;
-        --gcc-version) gcc_version=$2 ;;
+        --family) family=$2 ;;
+        --compiler-version) compiler_version=$2 ;;
         --binutils-version) binutils_version=$2 ;;
         --work-dir) work_dir=$2 ;;
         --output-dir) output_dir=$2 ;;
@@ -42,9 +46,14 @@ while (($#)); do
     shift 2
 done
 for value in "$compiler_archive" "$compiler_sha256" "$source_dir" "$target" "$triple" \
-    "$gcc_version" "$binutils_version" "$ports_dir" "$work_dir" "$output_dir"; do
+    "$family" "$compiler_version" "$ports_dir" "$work_dir" "$output_dir"; do
     [[ -n "$value" ]] || usage
 done
+case "$family" in
+    gnu) [[ -n "$binutils_version" ]] || usage; sdk_compiler=gcc$compiler_version ;;
+    llvm) [[ -z "$binutils_version" ]] || usage; sdk_compiler=llvm$compiler_version ;;
+    *) usage ;;
+esac
 [[ "$target" =~ ^[a-z0-9]+-[a-z0-9_]+$ ]] || fail "unsafe target $target"
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || fail "unsafe job count $jobs"
 [[ ! -e "$work_dir" && ! -e "$output_dir" ]] || fail 'work and output directories must not exist'
@@ -73,8 +82,20 @@ sha256() { sha256sum "$1" | cut -d' ' -f1; }
 # The archive has one root, "toolchain".
 tar -xJf "$compiler_archive" -C "$work_dir"
 toolchain=$work_dir/toolchain
-[[ "$("$toolchain/$triple-gcc" -dumpfullversion)" == "$gcc_version" ]] ||
-    fail 'the compiler package has another GCC version'
+if [[ "$family" == gnu ]]; then
+    found_version=$("$toolchain/$triple-gcc" -dumpfullversion)
+    configure_options=(--with-toolchain=gnu --with-gcc-version="$compiler_version"
+        --with-binutils-version="$binutils_version")
+    linking_toolchain=$toolchain
+else
+    found_version=$("$toolchain/bin/clang" -dumpversion)
+    configure_options=(--with-toolchain=llvm --with-llvm-version="$compiler_version")
+    linking_toolchain=$work_dir/packaged/toolchain
+    mkdir "$work_dir/packaged"
+    cp -a "$toolchain" "$linking_toolchain"
+fi
+[[ "$found_version" == "$compiler_version" ]] ||
+    fail "the compiler package has version $found_version"
 
 # Upstream downloads what it does not find, partly without a checksum.
 # Its own markers are empty files.
@@ -86,8 +107,7 @@ build=$work_dir/build
 mkdir "$build"
 (
     cd "$build"
-    "$source_dir/configure" --target="$target" --with-toolchain=gnu \
-        --with-gcc-version="$gcc_version" --with-binutils-version="$binutils_version" \
+    "$source_dir/configure" --target="$target" "${configure_options[@]}" \
         --with-aros-toolchain=yes --with-aros-toolchain-install="$toolchain" \
         --with-portssources="$ports_dir"
 ) > "$output_dir/configure.log" 2>&1 || { tail -40 "$output_dir/configure.log" >&2; fail 'configure failed'; }
@@ -118,7 +138,7 @@ sdk-compiler-flags:
 	@printf '%s\n' '$(TARGET_ISA_CFLAGS)'
 MAKE
 flags=$(make -s --no-print-directory -C "$build" -f Makefile -f "$work_dir/flags.mk" sdk-compiler-flags)
-[[ "$flags" =~ ^-m[A-Za-z0-9_+=.\ -]+$ ]] || fail "unexpected target options: $flags"
+[[ "$flags" =~ ^-[A-Za-z0-9_+=.\ -]+$ ]] || fail "unexpected target options: $flags"
 sdk=$work_dir/stage/sdk
 mkdir -p "$sdk"
 for part in include lib lib32; do
@@ -127,7 +147,7 @@ done
 cp "$source_dir/LICENSE" "$source_dir/LICENSE.Author" "$source_dir/LICENSE.GPL" \
     "$source_dir/LICENSE.LGPL" "$source_dir/LEGAL" "$source_dir/ACKNOWLEDGEMENTS" "$sdk/"
 python3 -I "$scripts/write-sdk-licenses.py" --lock "$scripts/../../toolchains/upstream-sdk-sources.json" \
-    --target "$target" --ports-dir "$ports_dir" --source-dir "$source_dir" --source-commit "$source_commit" \
+    --family "$family" --target "$target" --ports-dir "$ports_dir" --source-dir "$source_dir" --source-commit "$source_commit" \
     --source-date "$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d)" --output-dir "$sdk/licenses"
 # genmodule names its input by absolute path in a comment of each generated
 # header; name it relative to the source tree. Libtool archives only describe
@@ -141,23 +161,23 @@ python3 -I "$scripts/clear-archive-owners.py" "$sdk"
 [[ -z "$(find "$sdk" ! -type f ! -type d ! -type l -print -quit)" ]] ||
     fail 'the SDK contains special files'
 
-python3 -I "$scripts/check-upstream-sdk.py" --sdk "$sdk" --toolchain "$toolchain" \
-    --triple "$triple" --flags="$flags" --probes "$probes" --work-dir "$work_dir/links" \
+python3 -I "$scripts/check-upstream-sdk.py" --sdk "$sdk" --toolchain "$linking_toolchain" \
+    --family "$family" --triple "$triple" --flags="$flags" --probes "$probes" --work-dir "$work_dir/links" \
     --forbidden-prefix "$work_dir" --forbidden-prefix "$source_dir" \
     --report "$output_dir/checks.json"
 
-name=aros-sdk-gcc$gcc_version-$target
+name=aros-sdk-$sdk_compiler-$target
 tar --sort=name --format=posix --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
     --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
     -C "$work_dir/stage" -cf - sdk | xz -T1 -9 > "$output_dir/$name.tar.xz"
 python3 -I - "$output_dir/$name" "$target" "$triple" "$source_commit" "$SOURCE_DATE_EPOCH" \
-    "$(basename "$compiler_archive")" "$compiler_sha256" "$flags" <<'PY'
+    "$family" "$compiler_version" "$(basename "$compiler_archive")" "$compiler_sha256" "$flags" <<'PY'
 import hashlib
 import json
 from pathlib import Path
 import sys
 
-base, target, triple, commit, epoch, compiler, compiler_sha256, flags = sys.argv[1:]
+base, target, triple, commit, epoch, family, version, compiler, compiler_sha256, flags = sys.argv[1:]
 archive = Path(base + ".tar.xz")
 with archive.open("rb") as handle:
     digest = hashlib.file_digest(handle, "sha256").hexdigest()
@@ -169,6 +189,8 @@ record = {
     "bytes": archive.stat().st_size,
     "target": target,
     "target_triple": triple,
+    "family": family,
+    "compiler_version": version,
     "compiler_flags": flags.split(),
     "source_repository": "aros-development-team/AROS",
     "source_commit": commit,

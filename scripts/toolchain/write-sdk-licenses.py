@@ -20,23 +20,24 @@ def fail(message):
     raise SystemExit(f"error: {message}")
 
 
-def load_sources(repository, lock_path, target):
-    """The locked sources that end up in the SDK of a target, as (path, source, members)."""
+def load_sources(repository, lock_path, family, target):
+    """The locked sources that end up in one SDK, as (path, source, members)."""
     script = Path(__file__).with_name("fetch-upstream-sdk-sources.py")
     spec = importlib.util.spec_from_file_location("fetch_upstream_sdk_sources", script)
     fetch = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fetch)
     lock = json.loads(lock_path.read_text())
     licenses, absent, limited = lock["licenses"], lock["not_in_sdk"], lock["only_in_sdk"]
-    entries = {path.name: (path, source) for path, source in fetch.load(repository, lock_path).items()}
+    known = {path.name for path in fetch.load(repository, lock_path)}
+    entries = {path.name: (path, source) for path, source in fetch.load(repository, lock_path, family).items()}
     if set(licenses) & set(absent):
         fail("a source both has licences and is not in the SDK")
-    if set(licenses) | set(absent) != set(entries):
-        fail(f"licences do not match the locked sources: {sorted(set(licenses) ^ set(absent) ^ set(entries))}")
+    if set(licenses) | set(absent) != known:
+        fail(f"licences do not match the locked sources: {sorted(set(licenses) ^ set(absent) ^ known)}")
     if set(limited) - set(licenses):
         fail("only_in_sdk names a source without licences")
     return [(*entries[name], members) for name, members in licenses.items()
-            if target in limited.get(name, [target])]
+            if name in entries and target in limited.get(name, [target])]
 
 
 def extract(archive, members, output):
@@ -78,9 +79,10 @@ def patches(source, checkout):
     stem = source["filename"].partition(".tar.")[0].removesuffix(".zip")
     found = {path.relative_to(checkout).as_posix() for path in checkout.rglob("*.diff")
              if path.name.startswith(f"{stem}-")}
-    locked = source.get("patch")
-    if locked and locked not in found:
-        fail(f"the AROS checkout lacks {locked}")
+    locked = source.get("patch", [])
+    for patch in [locked] if isinstance(locked, str) else locked:
+        if patch not in found:
+            fail(f"the AROS checkout lacks {patch}")
     return sorted(found)
 
 
@@ -112,6 +114,7 @@ def readme(rows, commit, date):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lock", type=Path, required=True)
+    parser.add_argument("--family", required=True)
     parser.add_argument("--target", required=True)
     parser.add_argument("--ports-dir", type=Path, required=True)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -121,7 +124,8 @@ def main():
     options = parser.parse_args()
     options.output_dir.mkdir()
     rows = []
-    for path, source, members in load_sources(Path(__file__).resolve().parents[2], options.lock, options.target):
+    for path, source, members in load_sources(Path(__file__).resolve().parents[2], options.lock,
+                                              options.family, options.target):
         extract(options.ports_dir / path, members, options.output_dir / source["component"])
         rows.append({**source, "patches": patches(source, options.source_dir)})
     rows.sort(key=lambda source: source["component"])

@@ -1,7 +1,7 @@
 {
   "schema": "aros-compiler-sdk-ci-selection-v2",
   "source_commit": "ffe26671f127fddef6e1b47122d8489c082bc54f",
-  "tools_commit": "b32d337b3dd7fd95b5904cade840d5e8330c6a54",
+  "tools_commit": "d546816a6a2aa479a0827208203338bd3b27c707",
   "groups": [
     {
       "id": "gnu",
@@ -13,6 +13,18 @@
       "id": "gnu-arm",
       "source_lock": "toolchains/gnu-arm-16.2.0.sources.json",
       "profiles": "toolchains/profiles-sdk-gnu-arm-v2.json",
+      "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
+    },
+    {
+      "id": "llvm",
+      "source_lock": "toolchains/llvm-23.1.0.sources.json",
+      "profiles": "toolchains/profiles-sdk-llvm-v2.json",
+      "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
+    },
+    {
+      "id": "llvm-arm",
+      "source_lock": "toolchains/llvm-arm-23.1.0.sources.json",
+      "profiles": "toolchains/profiles-sdk-llvm-arm-v2.json",
       "ports_lock": "toolchains/compatibility-ports-sdk-v3.json"
     }
   ],

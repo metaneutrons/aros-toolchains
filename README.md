@@ -62,9 +62,11 @@ consumer lock determine actual availability; a checkout does not necessarily
 enable every host and profile. Each release records its exact assets,
 checksums, SBOMs, and provenance.
 
-Each archive contains the host-native compiler tools (GCC and binutils for the GNU groups), the AROS collector, C++
-runtimes, and a machine-readable manifest. Every target also has a C/C++ SDK
-(`aros-sdk-*.tar.xz`), built from the same upstream AROS commit. Pass its `sdk`
+Each archive contains the host-native compiler tools (GCC and binutils, or Clang
+and LLD), the AROS collector, C++ runtimes, and a machine-readable manifest. Every target also has a C/C++ SDK
+(`aros-sdk-*.tar.xz`), built from the same upstream AROS commit. An SDK belongs
+to the compiler family in its name, because the two use different C++ libraries.
+Pass its `sdk`
 directory to the compiler as `--sysroot`, together with the options that
 `release-index.json` lists as `compiler_flags` for that SDK. AROS itself is built
 with them; the 32-bit ARM compiler defaults to another float ABI and does not
@@ -76,6 +78,9 @@ link without them. None of these archives is a bootable image.
 | `rpi-aarch64` | `raspi-aarch64` | `aarch64-aros` |
 | `arm-raspi` | `raspi-armhf` | `arm-aros` |
 | `rv32-esp32p4` | `esp32p4-riscv` | `riscv-aros` |
+
+The GNU programs start with the triple, for example `x86_64-aros-gcc`. LLVM has
+one `bin/clang` and `bin/clang++`; the target is part of `compiler_flags`.
 
 ## How a release is made
 

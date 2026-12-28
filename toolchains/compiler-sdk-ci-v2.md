@@ -25,13 +25,12 @@ commit; the checkout is never modified.
    `ffe26671f127fddef6e1b47122d8489c082bc54f`. Upstream carries no
    source-owned CI contracts, GNU recipe regression scripts or SDK exporters,
    so preparation runs no source preflight; host prerequisites come from the
-   producer's `scripts/ci/install-build-prerequisites.sh`. Both GNU groups
+   producer's `scripts/ci/install-build-prerequisites.sh`. All groups
    build the unmodified commit; no source overlay is bound. The selection
    lists no SDK products yet, so the run qualifies compilers only; SDK
    generation from upstream follows separately. The tools commit is the
-   `aros-tools` 0.6.26 release commit, whose producer contract builds
-   upstream's `crosstools` target. The LLVM group is not selected until the
-   LLVM family returns. No new diagnostic run is automatically authorized by
+   `aros-tools` 0.6.28 release commit, whose producer contract builds
+   upstream's `crosstools` target. No new diagnostic run is automatically authorized by
    updating this pin.
 3. Fetch and verify compiler, compatibility and Python sources once. Prepare
    each selected host's Cargo generation with that host's exact native Cargo,
@@ -101,7 +100,8 @@ errors; they are not execution receipts or release evidence.
 
 The `gnu` group selects `pc-x86_64`, `rpi-aarch64` and `rv32-esp32p4`.
 The `gnu-arm` group selects `arm-raspi` on the same hosts. Its AEABI library
-requires SoftFloat 3e. Only this group binds the additional source.
+requires SoftFloat 3e. The `llvm` group selects `pc-x86_64` and `rpi-aarch64`,
+the `llvm-arm` group `arm-raspi`. Only the two ARM groups bind SoftFloat.
 Each lane must consume its complete source lock.
 Every compiler lane is built
 twice for A/B comparison. The selection has no SDK candidates. The scheduler does not hardcode those counts. With no SDK lanes,

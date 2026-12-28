@@ -2,7 +2,7 @@ schema_version = 2
 contract_id = "aros-toolchain-producer-v1"
 contract_path = "contracts/toolchain-producer-v1.toml"
 contract_sha256 = "dad497dab555beeb9c1dd79e10b8804cb7a248dbcb5bc7394fe9510bdc0b9a31"
-tools_commit = "b32d337b3dd7fd95b5904cade840d5e8330c6a54"
+tools_commit = "d546816a6a2aa479a0827208203338bd3b27c707"
 
 [[groups]]
 id = "gnu"
@@ -17,3 +17,17 @@ source_lock = "toolchains/gnu-arm-16.2.0.sources.json"
 source_lock_sha256 = "b22b4556db27684a2f8f2a2e6393aef0beff0b66e3c8e08d96708067b516dc37"
 profiles = "toolchains/profiles-sdk-gnu-arm-v2.json"
 profiles_sha256 = "bf6f84b2b2e14fa0643a364b979d54128b72ba707a415ad9a11d753872cefe59"
+
+[[groups]]
+id = "llvm"
+source_lock = "toolchains/llvm-23.1.0.sources.json"
+source_lock_sha256 = "e2a259bdd3745b3d840ec9beffe37d27b23d0c0b060ee431bc62f136ea0fbade"
+profiles = "toolchains/profiles-sdk-llvm-v2.json"
+profiles_sha256 = "21c4bea9ee9c5957f50871435b942171acd32f6099ea1dc192f8da107ec05e01"
+
+[[groups]]
+id = "llvm-arm"
+source_lock = "toolchains/llvm-arm-23.1.0.sources.json"
+source_lock_sha256 = "19ba2b451efd12fef9dc1db24406d8fe626a5f77ce78161be3fe0984c82e4725"
+profiles = "toolchains/profiles-sdk-llvm-arm-v2.json"
+profiles_sha256 = "3333b512fc41e84efdab6cff1b099d081ed5db62e67ca601ee5450f2d69ef3fa"
