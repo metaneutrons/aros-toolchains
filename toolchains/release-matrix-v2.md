@@ -28,8 +28,10 @@ python3 scripts/toolchain/select-release-matrix-v2.py \
 ## Policy boundary
 
 The three supported host IDs map to reviewed runner labels. Target names and
-group ownership come only from the native plan. Every profile must occur once
-on each declared host; duplicate, unknown, unordered or incomplete lanes fail.
+group ownership come only from the native plan. Every profile of a group must
+occur once on each declared host; duplicate, unknown, unordered or incomplete
+lanes fail. Groups of different compiler families may share a profile ID, so a
+lane is identified by group, host and profile together.
 The complete matrix is limited by GitHub's 256-job matrix boundary after A/B
 expansion. There is no Intel macOS mapping or target-specific runner exception.
 

@@ -18,6 +18,7 @@ import unittest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "select-release-matrix-v2.py"
+ROOT = Path(__file__).resolve().parents[3]
 ACTIVE_HOSTS = ("linux-aarch64", "linux-x86_64", "macos-aarch64")
 INPUTS_SHA256 = "d" * 64
 PRODUCER_COMMIT = "a" * 40
@@ -485,6 +486,36 @@ class ReleaseMatrixV2Tests(unittest.TestCase):
         self.assertEqual(projection["lane_count"], 1)
         self.assertEqual(projection["sdk_matrix"]["include"], [shared])
         self.assertEqual(len(projection["sdk_matrix"]["include"][0]["compiler_profiles"]), 2)
+
+    def test_compiler_families_share_target_profiles(self) -> None:
+        # The groups and profiles of the selected GNU and LLVM compiler build.
+        selection = json.loads((ROOT / "toolchains/compiler-sdk-ci-selection-v2.json").read_text())
+        profiles_by_group = {}
+        for group in selection["groups"]:
+            profiles = json.loads((ROOT / group["profiles"]).read_text())["profiles"]
+            profiles_by_group[group["id"]] = [profile["name"] for profile in profiles]
+        self.assertIn("pc-x86_64", profiles_by_group["gnu"])
+        self.assertIn("pc-x86_64", profiles_by_group["llvm"])
+        plan = owner_plan(profiles_by_group)
+        result = self.run_cli(
+            plan_bytes(plan), event="workflow_dispatch", full_qualification=True
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        projection = json.loads(result.stdout)
+        keys = [
+            (entry["group_id"], entry["host"], entry["profile"], entry["copy"])
+            for entry in projection["build_matrix"]["include"]
+        ]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(len(keys), 2 * plan["lane_count"])
+        for family in ("gnu", "llvm"):
+            for host in ACTIVE_HOSTS:
+                self.assertIn((family, host, "pc-x86_64", "a"), keys)
+
+        # A lane repeated inside one group still fails.
+        plan["lanes"].append(dict(plan["lanes"][-1]))
+        plan["lane_count"] = len(plan["lanes"])
+        self.assert_rejected(plan_bytes(plan))
 
     def test_rejects_duplicate_unknown_and_incorrectly_bound_json(self) -> None:
         duplicate = b'{"schema":"aros-toolchain-producer-stage-v2","schema":"aros-toolchain-producer-stage-v2"}'

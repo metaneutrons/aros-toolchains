@@ -278,7 +278,6 @@ def _validate_plan(
 
     lanes: list[dict[str, str]] = []
     profiles_by_group: dict[str, list[str]] = {group_id: [] for group_id in group_ids}
-    profile_owners: dict[str, str] = {}
     previous_key: tuple[int, int, int] | None = None
     group_rank = {group_id: index for index, group_id in enumerate(group_ids)}
     host_rank = {host: index for index, host in enumerate(ACTIVE_HOSTS)}
@@ -295,10 +294,9 @@ def _validate_plan(
         lane_key = (group_id, host, profile)
         if lane_key in seen_lanes:
             raise PlanError("plan contains a duplicate lane")
+        # Two groups may build the same target profile, as the GNU and LLVM
+        # groups do. A lane is identified by group, host and profile together.
         seen_lanes.add(lane_key)
-        profile_owner = profile_owners.setdefault(profile, group_id)
-        if profile_owner != group_id:
-            raise PlanError("target profile IDs must have one group owner")
         if profile not in profiles_by_group[group_id]:
             profiles_by_group[group_id].append(profile)
         # The producer emits groups in group order, each declared profile in
