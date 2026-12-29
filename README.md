@@ -73,7 +73,7 @@ with them; the 32-bit ARM compiler defaults to another float ABI and does not
 link without them. None of these archives is a bootable image.
 
 | Compiler package | SDK | Triple |
-|---|---|---|
+| --- | --- | --- |
 | `pc-x86_64` | `pc-x86_64` | `x86_64-aros` |
 | `rpi-aarch64` | `raspi-aarch64` | `aarch64-aros` |
 | `arm-raspi` | `raspi-armhf` | `arm-aros` |
