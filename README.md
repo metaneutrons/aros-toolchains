@@ -80,7 +80,8 @@ link without them. None of these archives is a bootable image.
 | `rv32-esp32p4` | `esp32p4-riscv` | `riscv-aros` |
 
 The GNU programs start with the triple, for example `x86_64-aros-gcc`. LLVM has
-one `bin/clang` and `bin/clang++`; the target is part of `compiler_flags`.
+one `bin/clang` and `bin/clang++`. The target is part of `compiler_flags`, except for
+`arm-raspi`, whose compiler defaults to `arm-unknown-aros`.
 
 ## How a release is made
 
