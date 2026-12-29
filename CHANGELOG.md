@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/metaneutrons/aros-toolchains/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* **toolchain:** build LLVM 23.1.0 compilers and SDKs from upstream AROS ([#203](https://github.com/metaneutrons/aros-toolchains/issues/203)) ([7b69df3](https://github.com/metaneutrons/aros-toolchains/commit/7b69df3e0f86b0aa365fbadaae6120a5de170249))
+
+
+### Bug Fixes
+
+* **toolchain:** let GNU and LLVM groups share target profiles ([#205](https://github.com/metaneutrons/aros-toolchains/issues/205)) ([99a8247](https://github.com/metaneutrons/aros-toolchains/commit/99a824722706b1b86d492238ead2b503731d39fb))
+
 ## [0.3.0](https://github.com/metaneutrons/aros-toolchains/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
