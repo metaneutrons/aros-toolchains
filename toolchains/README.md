@@ -203,5 +203,5 @@ matching, separately produced Developer sysroot. A future `aros-cli`
 application workflow should consume two immutable artifacts: this host/profile
 toolchain and an upstream-compatible target SDK/sysroot. Keeping those
 artifacts separate lets applications select or update an AROS system contract
-without rebuilding the host compiler and lets AROS-NX coexist with vanilla
-AROS SDKs.
+without rebuilding the host compiler and lets SDKs of different AROS revisions
+coexist.
