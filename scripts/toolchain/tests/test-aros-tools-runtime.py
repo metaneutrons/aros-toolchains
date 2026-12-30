@@ -121,14 +121,17 @@ def write_fixture_receipt(
     )
 
 
-def make_runtime(directory: Path) -> tuple[dict[str, bytes], Path, dict]:
+def make_runtime(
+    directory: Path, inventory: dict | None = None
+) -> tuple[dict[str, bytes], Path, dict]:
+    inventory = module.EXPECTED_FILES if inventory is None else inventory
     directory.mkdir()
     fixture_lock = copy.deepcopy(lock)
     entry = fixture_lock["hosts"][HOST]
     lock_path = directory.parent / f"{directory.name}-runtime-lock.json"
     payloads: dict[str, bytes] = {}
     files = []
-    for path, (mode, _) in module.EXPECTED_FILES.items():
+    for path, (mode, _) in inventory.items():
         content = f"signed fixture:{path}\n".encode("utf-8")
         payloads[path] = content
         files.append(
@@ -230,6 +233,66 @@ with tempfile.TemporaryDirectory() as temporary_name:
     strict = runtime_command("verify", runtime, lock_path)
     assert strict.returncode != 0
     assert "mode" in strict.stderr
+
+
+NOTICES = "THIRD-PARTY-NOTICES"
+
+# A release with the notices passes every entry point.
+with tempfile.TemporaryDirectory() as temporary_name:
+    runtime = Path(temporary_name) / "runtime"
+    _, lock_path, fixture_lock = make_runtime(runtime, module.KNOWN_FILES)
+    restored = runtime_command("restore-artifact-modes", runtime, lock_path)
+    assert restored.returncode == 0, restored.stderr
+    assert runtime_command("verify", runtime, lock_path).returncode == 0
+    frozen = module.verify_extracted_frozen(fixture_lock, module.sha256_file(lock_path), HOST, runtime)
+    assert NOTICES in {item["path"] for item in frozen["files"]}
+    assert stat.S_IMODE((runtime / NOTICES).stat().st_mode) == 0o644
+
+
+# The signed manifest and the directory must agree on the notices.
+for probe in ("undeclared", "missing", "changed", "executable", "symlink"):
+    with tempfile.TemporaryDirectory() as temporary_name:
+        temporary = Path(temporary_name)
+        runtime = temporary / "runtime"
+        inventory = module.EXPECTED_FILES if probe == "undeclared" else module.KNOWN_FILES
+        payloads, lock_path, fixture_lock = make_runtime(runtime, inventory)
+        for path, (mode, _) in inventory.items():
+            (runtime / path).chmod(int(mode, 8))
+        assert runtime_command("verify", runtime, lock_path).returncode == 0
+        notices = runtime / NOTICES
+        if probe == "undeclared":
+            notices.write_bytes(b"not in the signed manifest\n")
+            notices.chmod(0o644)
+        elif probe == "missing":
+            notices.unlink()
+        elif probe == "changed":
+            notices.write_bytes(b"x" + payloads[NOTICES][1:])
+        elif probe == "executable":
+            notices.chmod(0o755)
+        else:
+            outside = temporary / "outside"
+            outside.write_bytes(payloads[NOTICES])
+            notices.unlink()
+            notices.symlink_to(outside)
+        assert runtime_command("verify", runtime, lock_path).returncode != 0, probe
+        assert runtime_command("restore-artifact-modes", runtime, lock_path).returncode != 0, probe
+        try:
+            module.verify_extracted_frozen(fixture_lock, module.sha256_file(lock_path), HOST, runtime)
+        except module.RuntimeError:
+            pass
+        else:
+            raise AssertionError(f"frozen verification accepted notices probe {probe}")
+
+
+# Neither an unknown file nor a missing required file fits into the inventory.
+for inventory in (
+    module.EXPECTED_FILES | {"NOTICE": ("0644", False)},
+    {path: value for path, value in module.KNOWN_FILES.items() if path != "LICENSE"},
+):
+    with tempfile.TemporaryDirectory() as temporary_name:
+        runtime = Path(temporary_name) / "runtime"
+        _, lock_path, _ = make_runtime(runtime, inventory)
+        assert runtime_command("verify", runtime, lock_path).returncode != 0
 
 
 for probe in (

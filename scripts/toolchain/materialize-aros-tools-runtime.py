@@ -42,6 +42,12 @@ EXPECTED_FILES = {
     "bin/aros-transpiler": ("0755", True),
     "bin/aros-verify": ("0755", True),
 }
+# Releases after 0.6.28 also carry the notices of the linked Rust code. The
+# signed manifest decides whether a release has the file; nothing else may.
+OPTIONAL_FILES = {
+    "THIRD-PARTY-NOTICES": ("0644", False),
+}
+KNOWN_FILES = EXPECTED_FILES | OPTIONAL_FILES
 ASSET_FIELDS = {"name", "sha256", "size"}
 MAX_METADATA_SIZE = 1024 * 1024
 
@@ -335,22 +341,22 @@ def validate_manifest_data(lock: dict[str, Any], host: str, manifest: Any) -> di
         if value.get(field) != wanted:
             fail(f"released runtime manifest {field} differs from runtime lock")
     files = value["files"]
-    if not isinstance(files, list) or len(files) != len(EXPECTED_FILES):
+    if not isinstance(files, list) or not len(EXPECTED_FILES) <= len(files) <= len(KNOWN_FILES):
         fail("released runtime manifest must declare the exact runtime file inventory")
     observed: dict[str, dict[str, Any]] = {}
     for item in files:
         file = require_exact_keys(item, {"path", "mode", "sha256", "size"}, "released runtime file")
         path = file["path"]
-        if not isinstance(path, str) or path not in EXPECTED_FILES or path in observed:
+        if not isinstance(path, str) or path not in KNOWN_FILES or path in observed:
             fail(f"released runtime manifest has unknown or duplicate file {path!r}")
-        expected_mode, _ = EXPECTED_FILES[path]
+        expected_mode, _ = KNOWN_FILES[path]
         if file["mode"] != expected_mode:
             fail(f"released runtime manifest mode differs for {path}")
         require_hex(file["sha256"], 64, f"released runtime file SHA-256 for {path}")
         if not isinstance(file["size"], int) or isinstance(file["size"], bool) or file["size"] <= 0:
             fail(f"released runtime manifest size is invalid for {path}")
         observed[path] = file
-    if set(observed) != set(EXPECTED_FILES):
+    if not set(EXPECTED_FILES) <= set(observed):
         fail("released runtime manifest file set differs from expected runtime inventory")
     return value
 
@@ -469,7 +475,9 @@ def verify_extracted(lock_path: Path, host: str, directory: Path) -> None:
     receipt_bytes = _read_path_capped(receipt_path, "runtime receipt", max_size=MAX_METADATA_SIZE)
     if _parse_json_bytes(receipt_bytes, "runtime receipt") != expected_receipt:
         fail("runtime receipt differs from locked release identity")
-    expected_paths = set(EXPECTED_FILES) | {".aros-tools-runtime-manifest.json", ".aros-tools-runtime-receipt-v1.json"}
+    expected_paths = {item["path"] for item in manifest["files"]} | {
+        ".aros-tools-runtime-manifest.json", ".aros-tools-runtime-receipt-v1.json",
+    }
     observed_paths: set[str] = set()
     observed_directories: set[str] = set()
     for path in directory.rglob("*"):
@@ -629,7 +637,6 @@ def _inspect_runtime(lock_path: Path | None, host: str, directory: Path, *, rest
     changed: list[tuple[int, int]] = []
     manifest_name = ".aros-tools-runtime-manifest.json"
     receipt_name = ".aros-tools-runtime-receipt-v1.json"
-    root_names = {PurePosixPath(path).parts[0] for path in EXPECTED_FILES} | {manifest_name, receipt_name}
     bin_names = {path.removeprefix("bin/") for path, (_, native) in EXPECTED_FILES.items() if native}
 
     def list_exact(fd: int, expected: set[str], label: str) -> None:
@@ -670,11 +677,18 @@ def _inspect_runtime(lock_path: Path | None, host: str, directory: Path, *, rest
         if not stat.S_ISDIR(os.fstat(root_fd).st_mode):
             fail("runtime verification requires a real directory for a supported host")
 
+        # The manifest is not authenticated yet. Take an optional file from the
+        # directory here and compare the set with the signed manifest below.
+        try:
+            present = EXPECTED_FILES.keys() | (OPTIONAL_FILES.keys() & set(os.listdir(root_fd)))
+        except OSError as exc:
+            fail(f"cannot inspect runtime file set: {exc}")
+        root_names = {PurePosixPath(path).parts[0] for path in present} | {manifest_name, receipt_name}
         list_exact(root_fd, root_names, "file set")
         bin_fd, bin_state = open_directory(root_fd, "bin", "bin")
         list_exact(bin_fd, bin_names, "bin file set")
 
-        for relative in sorted(EXPECTED_FILES):
+        for relative in sorted(present):
             parent_fd = bin_fd if relative.startswith("bin/") else root_fd
             name = relative.removeprefix("bin/") if relative.startswith("bin/") else relative
             fd, state = _open_runtime_file(parent_fd, name, relative)
@@ -698,6 +712,8 @@ def _inspect_runtime(lock_path: Path | None, host: str, directory: Path, *, rest
             fail("runtime receipt differs from locked release identity")
 
         manifest_files = {item["path"]: item for item in manifest["files"]}
+        if present != set(manifest_files):
+            fail("runtime file set differs from the signed manifest")
         expected_hashes = {
             manifest_name: hashlib.sha256(manifest_bytes).hexdigest(),
             receipt_name: hashlib.sha256(receipt_bytes).hexdigest(),
@@ -712,7 +728,7 @@ def _inspect_runtime(lock_path: Path | None, host: str, directory: Path, *, rest
             expected_sizes[relative] = details["size"]
             expected_mode = int(details["mode"], 8)
             current_mode = stat.S_IMODE(state.st_mode)
-            native = EXPECTED_FILES[relative][1]
+            native = KNOWN_FILES[relative][1]
             accepted_modes = {0o644, expected_mode} if native and restore else {expected_mode}
             if current_mode not in accepted_modes:
                 fail(f"runtime file mode cannot be restored safely: {relative}")
@@ -755,7 +771,7 @@ def _inspect_runtime(lock_path: Path | None, host: str, directory: Path, *, rest
             if details is not None:
                 current_mode = stat.S_IMODE(stable_state.st_mode)
                 expected_mode = int(details["mode"], 8)
-                native = EXPECTED_FILES[relative][1]
+                native = KNOWN_FILES[relative][1]
                 if current_mode not in ({0o644, expected_mode} if native and restore else {expected_mode}):
                     fail(f"runtime file mode cannot be restored safely: {relative}")
 
@@ -784,7 +800,7 @@ def _inspect_runtime(lock_path: Path | None, host: str, directory: Path, *, rest
 
         try:
             for relative, details in manifest_files.items():
-                if not EXPECTED_FILES[relative][1]:
+                if not KNOWN_FILES[relative][1]:
                     continue
                 fd = opened[relative][0]
                 original_mode = stat.S_IMODE(os.fstat(fd).st_mode)
