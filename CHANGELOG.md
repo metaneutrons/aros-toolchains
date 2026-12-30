@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/metaneutrons/aros-toolchains/compare/v0.4.0...v0.5.0) (2026-12-30)
+
+
+### Features
+
+* **runtime:** accept the third-party notices in aros-tools releases ([#208](https://github.com/metaneutrons/aros-toolchains/issues/208)) ([52876a9](https://github.com/metaneutrons/aros-toolchains/commit/52876a9376ccd8eed3ff6c4080de09085399eba4))
+
 ## [0.4.0](https://github.com/metaneutrons/aros-toolchains/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
