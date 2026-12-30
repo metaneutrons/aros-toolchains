@@ -1,5 +1,5 @@
 # Linux runner for metaneutrons/aros-toolchains (label aros-local, linux-x86_64).
-# Host packages are those of AROS-NX scripts/ci/install-build-prerequisites.sh
+# Host packages are the prerequisites of an AROS cross build
 # plus what the runner and the workflow need. The runner user has no sudo and the
 # container gets no Docker socket: it only ever runs owner-dispatched workflows.
 # Git is built from a digest-pinned release tarball because the planner calls
